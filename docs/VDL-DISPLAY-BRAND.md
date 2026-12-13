@@ -5,3 +5,6 @@ Owner-approved display name: **VDL** (VAUMIS Dev Launcher). Use VDL consistently
 Compatibility: preserve the existing executable filename, AssemblyProduct, publisher, package identity, repository, resource identifiers, preferences/install paths, update validation and manifest product identifier. These are technical identities, not UI branding. Existing legacy shortcuts are not deleted or overwritten; a newly installed VDL shortcut can coexist with them. No account, settings or existing version is migrated or removed. The approved vector icon is unchanged.
 
 The 2.4.45 candidate also includes the Claude CLI follow-up from 4bd7a7f. Published 2.4.44 binaries remain unchanged. Full Windows validation and live-device acceptance remain separate gates.
+
+## 2.4.46 visual refinement
+Owner requested removal of the silver outline, a lighter harmonious background and a more distinctive wordmark. The new slate palette and mint/teal wordmark supersede the previous appearance; technical identities remain unchanged. No provider logic changes.

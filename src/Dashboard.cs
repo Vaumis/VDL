@@ -194,10 +194,10 @@ namespace VaumisDevLauncher
             shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             Controls.Add(shell);
             var nav=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(14,20,12,12),Tag="sidebar"};
-            var brand=new WorkspaceBrand{Name="LauncherSidebarMark",Size=new Size(40,40),Margin=new Padding(5,0,0,8)};
-            var brandRow=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=new Padding(0,0,0,40),Tag="sidebar"};
-            brand.Margin=new Padding(2,0,6,0);brand.Size=new Size(34,34);brandRow.Controls.Add(brand);
-            navTitle.Text="VDL";navTitle.Font=new Font("Segoe UI Semibold",20F);navTitle.AutoSize=true;navTitle.Margin=new Padding(0,5,0,0);
+            var brand=new WorkspaceBrand{Name="LauncherSidebarMark",Size=new Size(44,44),Margin=new Padding(2,0,10,0)};
+            var brandRow=new FlowLayoutPanel{Name="VDLBrandRow",AutoSize=true,WrapContents=false,Margin=new Padding(0,0,0,34),Tag="sidebar",RightToLeft=RightToLeft.No};
+            brandRow.Controls.Add(brand);
+            navTitle.Text="VDL";navTitle.Font=CreateWordmarkFont();navTitle.AutoSize=false;navTitle.Size=new Size(94,44);navTitle.TextAlign=ContentAlignment.MiddleLeft;navTitle.Margin=Padding.Empty;navTitle.Tag="wordmark";navTitle.RightToLeft=RightToLeft.No;
             brandRow.Controls.Add(navTitle);nav.Controls.Add(brandRow);
             foreach(string name in new[]{"Home","Connection","Clients","Settings"})
             {
@@ -450,6 +450,13 @@ namespace VaumisDevLauncher
                 ownedCli.Dispose();timer.Dispose();activityAnimation.Dispose();
                 if(smallWindowIcon!=null)smallWindowIcon.Dispose();if(largeWindowIcon!=null)largeWindowIcon.Dispose();
             };
+        }
+        private static Font CreateWordmarkFont()
+        {
+            // Windows 10/11 geometric variable typeface; retain a local fallback.
+            var font=new Font("Bahnschrift SemiBold",23F,FontStyle.Regular);
+            if(font.FontFamily.Name.StartsWith("Bahnschrift",StringComparison.OrdinalIgnoreCase))return font;
+            font.Dispose();return new Font("Segoe UI Semibold",23F,FontStyle.Regular);
         }
         private string L(string value){return UiLanguage.Translate(uiLanguage,value);}
         private void RegisterText(Control control)
@@ -1673,11 +1680,12 @@ namespace VaumisDevLauncher
         }
         private void ApplyTheme(Control control, bool dark)
         {
-            Color bg = dark ? Color.FromArgb(25,27,30) : Color.FromArgb(245,242,235);
-            Color surface = dark ? Color.FromArgb(38,40,44) : Color.FromArgb(234,230,222);
-            Color fg = dark ? Color.FromArgb(228,230,233) : Color.FromArgb(35,37,40);
+            Color bg = dark ? WorkspaceDark.Canvas : Color.FromArgb(245,242,235);
+            Color surface = dark ? WorkspaceDark.Card : Color.FromArgb(234,230,222);
+            Color fg = dark ? WorkspaceDark.Ink : Color.FromArgb(35,37,40);
             if (SystemInformation.HighContrast) { bg = SystemColors.Window; surface = SystemColors.Control; fg = SystemColors.WindowText; }
             control.BackColor = control is WorkspaceBrand ? Color.Transparent : control is TextBoxBase || control is ComboBox || control is Button || Object.Equals(control.Tag, "sidebar") || Object.Equals(control.Tag,"card") ? surface : bg;
+            if(dark&&!SystemInformation.HighContrast&&Object.Equals(control.Tag,"sidebar"))control.BackColor=WorkspaceDark.Rail;
             control.ForeColor = fg;
             if(control is TextBoxBase)((TextBoxBase)control).BorderStyle=control.Parent is WorkspacePathField?BorderStyle.None:SystemInformation.HighContrast?BorderStyle.Fixed3D:BorderStyle.FixedSingle;
             if(control is WorkspacePathField)((WorkspacePathField)control).Dark=dark;
@@ -1687,6 +1695,7 @@ namespace VaumisDevLauncher
             if(control is Label)
             {
                 control.BackColor=Color.Transparent;
+                if(Object.Equals(control.Tag,"wordmark")&&!SystemInformation.HighContrast)control.ForeColor=dark?WorkspaceDark.Wordmark:Color.FromArgb(33,91,75);
                 if(Object.Equals(control.Tag,"muted")&&!SystemInformation.HighContrast)
                     control.ForeColor=dark?Color.FromArgb(159,170,181):Color.FromArgb(89,99,105);
                 if(Object.Equals(control.Tag,"success-text")&&!SystemInformation.HighContrast)control.ForeColor=dark?Color.FromArgb(137,207,166):Color.FromArgb(31,113,67);
@@ -1706,14 +1715,14 @@ namespace VaumisDevLauncher
             {
                 var button = (Button)control;
                 button.FlatStyle = FlatStyle.Flat;
-                button.FlatAppearance.BorderColor = dark && !SystemInformation.HighContrast ? Color.FromArgb(78,82,88) : SystemColors.ControlDark;
+                button.FlatAppearance.BorderColor = dark && !SystemInformation.HighContrast ? WorkspaceDark.Border : SystemColors.ControlDark;
                 button.UseVisualStyleBackColor = false;
                 if(!SystemInformation.HighContrast)
                 {
                     if(Object.Equals(button.Tag,"primary"))
                     {button.BackColor=dark?Color.FromArgb(17,110,116):Color.FromArgb(17,109,117);button.ForeColor=Color.White;button.FlatAppearance.BorderColor=button.BackColor;}
                     if(Object.Equals(button.Tag,"nav")||Object.Equals(button.Tag,"nav-active"))
-                    {button.FlatAppearance.BorderSize=0;button.BackColor=Object.Equals(button.Tag,"nav-active")?(dark?Color.FromArgb(48,65,69):Color.FromArgb(207,226,222)):surface;}
+                    {button.FlatAppearance.BorderSize=0;button.BackColor=Object.Equals(button.Tag,"nav-active")?(dark?WorkspaceDark.Selected:Color.FromArgb(207,226,222)):(dark&&button.Parent!=null&&Object.Equals(button.Parent.Tag,"sidebar")?WorkspaceDark.Rail:surface);}
                 }
             }
             if(control is WorkspaceButton)
@@ -1761,6 +1770,7 @@ namespace VaumisDevLauncher
             if(control is Label)
             {
                 control.BackColor=Color.Transparent;
+                if(Object.Equals(control.Tag,"wordmark"))control.ForeColor=Color.FromArgb(33,91,75);
                 if(Object.Equals(control.Tag,"muted"))control.ForeColor=WorkspaceLight.Muted;
                 if(Object.Equals(control.Tag,"success-text"))control.ForeColor=WorkspaceLight.Success;
                 if(Object.Equals(control.Tag,"warning-text"))control.ForeColor=WorkspaceLight.Warning;
@@ -2437,7 +2447,7 @@ namespace VaumisDevLauncher
             foreach(int width in new[]{180,181,320,321})
             foreach(bool dark in new[]{true,false})
             foreach(string mark in new[]{"Clients","Claude"})
-            using(var card=new WorkspaceButton{Width=width,Height=112,Text="Example",Provider="Example",Glyph=mark,Dark=dark,Font=new Font("Segoe UI Semibold",13F),BackColor=dark?Color.FromArgb(38,40,44):Color.FromArgb(234,230,222)})
+            using(var card=new WorkspaceButton{Width=width,Height=112,Text="Example",Provider="Example",Glyph=mark,Dark=dark,Font=new Font("Segoe UI Semibold",13F),BackColor=dark?WorkspaceDark.Card:Color.FromArgb(234,230,222)})
             using(var bitmap=new Bitmap(width,112))
             {
                 card.DrawToBitmap(bitmap,new Rectangle(0,0,width,112));
@@ -2456,7 +2466,7 @@ namespace VaumisDevLauncher
             using(var bitmap=new Bitmap(200,84))
             using(var graphics=Graphics.FromImage(bitmap))
             {
-                Color canvas=dark?Color.FromArgb(25,27,30):WorkspaceLight.Canvas,face=dark?Color.FromArgb(38,40,44):WorkspaceLight.Card;
+                Color canvas=dark?WorkspaceDark.Canvas:WorkspaceLight.Canvas,face=dark?WorkspaceDark.Card:WorkspaceLight.Card;
                 WorkspaceSurface.Paint(graphics,new Rectangle(0,0,200,84),canvas,face,WorkspaceLight.Border,16);
                 if(bitmap.GetPixel(0,0).ToArgb()!=canvas.ToArgb()||bitmap.GetPixel(199,83).ToArgb()!=canvas.ToArgb()||
                     bitmap.GetPixel(100,42).ToArgb()!=face.ToArgb()||bitmap.GetPixel(100,0).ToArgb()==canvas.ToArgb())return false;
@@ -2468,7 +2478,7 @@ namespace VaumisDevLauncher
             {
                 graphics.Clear(Color.Transparent);WorkspaceBrand.DrawMark(graphics,new Rectangle(0,0,size,size));
                 // Owner-approved arrow: red top, orange left, yellow bottom,
-                // green right, on a matte dark rounded tile with a fine silver frame.
+                // green right, on a frameless matte slate rounded tile.
                 int red=0,orange=0,yellow=0,green=0;
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
@@ -2486,14 +2496,12 @@ namespace VaumisDevLauncher
                 // At 16px the rounded edge can partially cover a corner pixel.
                 int cornerLimit=size==16?64:0;
                 bool clear=bitmap.GetPixel(0,0).A<=cornerLimit&&bitmap.GetPixel(size-1,0).A<=cornerLimit&&bitmap.GetPixel(0,size-1).A<=cornerLimit&&bitmap.GetPixel(size-1,size-1).A<=cornerLimit;
-                int tile=Color.FromArgb(26,28,32).ToArgb();
-                bool dark=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,Math.Max(1,size/16)).ToArgb()==tile;
-                // A subpixel outline can blend at small sizes. At 128px it
-                // must visibly touch the top edge, with a dark interior.
+                int tile=WorkspaceDark.Card.ToArgb();
+                bool slate=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,Math.Max(1,size/16)).ToArgb()==tile;
                 Color edge=bitmap.GetPixel(center,0);
-                bool frame=size<128||(edge.A>=160&&edge.R>100&&edge.G>100&&edge.B>100&&Math.Abs(edge.R-edge.B)<25);
-                TraceTest("Silver-framed mark "+size+"px: clear corners="+clear+"; dark tile="+dark+"; frame="+frame+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
-                if(!clear||!dark||!frame||red<1||orange<1||yellow<1||green<1)return false;
+                bool frameless=size<128||(edge.A>=160&&edge.R==53&&edge.G==69&&edge.B==75);
+                TraceTest("Frameless slate mark "+size+"px: clear corners="+clear+"; tile="+slate+"; no frame="+frameless+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
+                if(!clear||!slate||!frameless||red<1||orange<1||yellow<1||green<1)return false;
             }
             TraceTest("Policy fixtures");
             string fixture=Path.Combine(Path.GetTempPath(),"vaumis-install-test-"+Guid.NewGuid().ToString("N"));
@@ -2677,7 +2685,7 @@ namespace VaumisDevLauncher
                 d.theme.SelectedIndex = 1;
                 if (!SystemInformation.HighContrast && d.BackColor != Color.FromArgb(245,242,235)) return false;
                 d.theme.SelectedIndex = 0;
-                if (!SystemInformation.HighContrast && d.BackColor != Color.FromArgb(25,27,30)) return false;
+                if (!SystemInformation.HighContrast && d.BackColor != WorkspaceDark.Canvas) return false;
                 d.Size = new Size(820,600); d.PerformLayout();
                 d.Stage(4, "Synthetic check");
                 if (d.progress.Value != 4) return false;
@@ -2686,7 +2694,7 @@ namespace VaumisDevLauncher
                 if(d.launch.Enabled||d.desktop.Enabled||d.cancel.Enabled)return false;
                 TraceTest("Slim rounded progress, RTL and LTR");
                 if(!SystemInformation.HighContrast)
-                using(var host=new Panel{BackColor=Color.FromArgb(25,27,30)})
+                using(var host=new Panel{BackColor=WorkspaceDark.Canvas})
                 using(var bar=new WorkspaceProgress{Size=new Size(120,12),BackColor=Color.FromArgb(62,67,74),ForeColor=Color.FromArgb(44,151,157),Maximum=6,Value=3})
                 using(var sample=new Bitmap(120,12))
                 {
@@ -3096,9 +3104,18 @@ namespace VaumisDevLauncher
                 foreach(string code in UiLanguage.LanguageCodes())
                 {
                     d.SetLanguage(code);
-                    if(d.navTitle.Text!="VDL"||!d.Text.StartsWith("VDL | ",StringComparison.Ordinal))return false;
+                    if(d.navTitle.Text!="VDL"||!d.Text.StartsWith("VDL | ",StringComparison.Ordinal)||d.navTitle.RightToLeft!=RightToLeft.No)return false;
                 }
                 d.SetLanguage("en");
+                TraceTest("VDL wordmark palette and layout");
+                var brandRow=d.Controls.Find("VDLBrandRow",true).Single();
+                var brandMark=d.Controls.Find("LauncherSidebarMark",true).Single();
+                foreach(string palette in new[]{"Dark","Light"})
+                {
+                    d.theme.SelectedItem=palette;d.PerformLayout();Application.DoEvents();
+                    if(d.navTitle.Left<brandMark.Right||d.navTitle.Right>brandRow.ClientSize.Width||TextRenderer.MeasureText("VDL",d.navTitle.Font).Width>d.navTitle.Width)return false;
+                    if(!SystemInformation.HighContrast&&(d.navTitle.ForeColor!=(palette=="Dark"?WorkspaceDark.Wordmark:Color.FromArgb(33,91,75))||brandRow.BackColor!=(palette=="Dark"?WorkspaceDark.Rail:WorkspaceLight.Rail)))return false;
+                }
                 TraceTest("Light palette across all pages");
                 if(!SystemInformation.HighContrast)
                 {

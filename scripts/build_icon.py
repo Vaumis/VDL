@@ -154,8 +154,7 @@ def dib(size,shapes):
     pixels=bytearray()
     mask=bytearray()
     stride=((size+31)//32)*4
-    # A 2.5-unit hairline is only 0.15625px at 16px. A 3x3 grid
-    # misses it entirely; sample small icons more finely to retain coverage.
+    # Fine coverage sampling preserves the small rounded arrow and tile edges.
     supersample=8 if size<=48 else 3
     total=supersample**2
     for iy in reversed(range(size)):
@@ -194,7 +193,7 @@ def write_vector_control(path, shapes):
         "using System;", "using System.Drawing;", "using System.Drawing.Drawing2D;",
         "using System.Windows.Forms;", "namespace VaumisDevLauncher {",
         "internal sealed class WorkspaceBrand : Control {",
-        'internal WorkspaceBrand(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);BackColor=Color.Transparent;TabStop=false;AccessibleRole=AccessibleRole.Graphic;AccessibleName="VAUMIS";}',
+        'internal WorkspaceBrand(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);BackColor=Color.Transparent;TabStop=false;AccessibleRole=AccessibleRole.Graphic;AccessibleName="VDL";}',
         "protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);DrawMark(e.Graphics,ClientRectangle);}",
         "internal static void DrawMark(Graphics g,Rectangle bounds){",
         "if(bounds.Width<=0||bounds.Height<=0)return;",
@@ -262,10 +261,9 @@ def main():
     out.parent.mkdir(parents=True,exist_ok=True)
     shapes=read_source()
     symbol=read_source("launcher-symbol.svg")
-    frame=[("rect",(0,0,256,256,44),(191,196,203)),
-           ("rect",(2.5,2.5,251,251,41.5),(26,28,32))]
-    if shapes!=symbol or symbol[:2]!=frame or any(s[0] not in ("polyline","circle") for s in symbol[2:]):
-        raise ValueError("The app icon and sidebar must use the same silver-framed four-color vector mark")
+    tile=("rect",(0,0,256,256,44),(53,69,75))
+    if shapes!=symbol or symbol[0]!=tile or any(s[0] not in ("polyline","circle") for s in symbol[1:]):
+        raise ValueError("The app icon and sidebar must use the same frameless slate four-color vector mark")
     if len(sys.argv)>2:
         write_vector_control(Path(sys.argv[2]),symbol)
     entries=[]
