@@ -1,0 +1,35 @@
+name: Correct 2.4.44 release notes encoding
+on:
+  push:
+    branches: [release/2.4.44-preview]
+    paths:
+      - '.github/workflows/preview-2.4.44-notes.yml'
+      - 'docs/2.4.44-preview-release-notes.md'
+permissions:
+  contents: read
+jobs:
+  correct-notes:
+    if: github.repository == 'Vaumis/vaumis-dev-launcher' && github.ref == 'refs/heads/release/2.4.44-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Correct UTF-8 release notes only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v2.4.44-preview
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = 196ff0d8bfa39747b00d2d17b4f2e532e921ca46
+          gh api "repos/$GH_REPO/releases/tags/$tag" > before.json
+          jq -e '.id == 480683117 and .prerelease and (.draft|not) and (.assets|length == 2) and any(.assets[]; .name == "VAUMIS-Dev-Launcher-2.4.44.zip" and .digest == "sha256:506990de38cb8389adb830416466513f43501f3b360eeb0c328fbc770124520a")' before.json
+          gh release edit "$tag" --notes-file docs/2.4.44-preview-release-notes.md
+          gh api "repos/$GH_REPO/releases/tags/$tag" > after.json
+          diff <(jq -S '[.assets[]|{id,name,digest,size}]' before.json) <(jq -S '[.assets[]|{id,name,digest,size}]' after.json)
+          python -c 'import json,pathlib; assert json.load(open("after.json"))["body"].strip()==pathlib.Path("docs/2.4.44-preview-release-notes.md").read_text(encoding="utf-8").strip()'
