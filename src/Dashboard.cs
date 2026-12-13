@@ -2477,7 +2477,9 @@ namespace VaumisDevLauncher
                     if(x>size*2/3&&pixel.R<110&&pixel.G>155&&pixel.B<160)green++;
                 }
                 int center=(size-1)/2;
-                bool clear=bitmap.GetPixel(0,0).A==0&&bitmap.GetPixel(size-1,0).A==0&&bitmap.GetPixel(0,size-1).A==0&&bitmap.GetPixel(size-1,size-1).A==0;
+                // At 16px the rounded edge can partially cover a corner pixel.
+                int cornerLimit=size==16?64:0;
+                bool clear=bitmap.GetPixel(0,0).A<=cornerLimit&&bitmap.GetPixel(size-1,0).A<=cornerLimit&&bitmap.GetPixel(0,size-1).A<=cornerLimit&&bitmap.GetPixel(size-1,size-1).A<=cornerLimit;
                 int tile=Color.FromArgb(26,28,32).ToArgb();
                 bool dark=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,1).ToArgb()==tile;
                 TraceTest("Dark-backed mark "+size+"px: clear corners="+clear+"; dark tile="+dark+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
