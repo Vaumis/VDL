@@ -2465,7 +2465,7 @@ namespace VaumisDevLauncher
             {
                 graphics.Clear(Color.Transparent);WorkspaceBrand.DrawMark(graphics,new Rectangle(0,0,size,size));
                 // Owner-approved arrow: red top, orange left, yellow bottom,
-                // green right; no background tile and no filled center.
+                // green right, on a matte dark rounded tile.
                 int red=0,orange=0,yellow=0,green=0;
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
@@ -2477,9 +2477,11 @@ namespace VaumisDevLauncher
                     if(x>size*2/3&&pixel.R<110&&pixel.G>155&&pixel.B<160)green++;
                 }
                 int center=(size-1)/2;
-                bool clear=bitmap.GetPixel(0,0).A==0&&bitmap.GetPixel(center,center).A==0&&bitmap.GetPixel(center,0).A==0;
-                TraceTest("Transparent mark "+size+"px: clear="+clear+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
-                if(!clear||red<1||orange<1||yellow<1||green<1)return false;
+                bool clear=bitmap.GetPixel(0,0).A==0&&bitmap.GetPixel(size-1,0).A==0&&bitmap.GetPixel(0,size-1).A==0&&bitmap.GetPixel(size-1,size-1).A==0;
+                int tile=Color.FromArgb(26,28,32).ToArgb();
+                bool dark=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,1).ToArgb()==tile;
+                TraceTest("Dark-backed mark "+size+"px: clear corners="+clear+"; dark tile="+dark+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
+                if(!clear||!dark||red<1||orange<1||yellow<1||green<1)return false;
             }
             TraceTest("Policy fixtures");
             string fixture=Path.Combine(Path.GetTempPath(),"vaumis-install-test-"+Guid.NewGuid().ToString("N"));

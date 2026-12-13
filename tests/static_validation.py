@@ -21,8 +21,8 @@ for forbidden in ["ServerCertificateValidationCallback =", "EnvironmentVariableT
     assert forbidden not in source, forbidden
 print("PASS: source inventory and selected forbidden-pattern checks; not a security audit")
 
-# The approved transparent icon and sidebar share the exact source, not a
-# separately redesigned tile. Check colors, direction and alpha in raster output.
+# The approved dark-backed icon and sidebar share the exact source.
+# Check the dark tile, transparent outer corners and all four arrow colors.
 import sys
 sys.path.insert(0,str(root/"scripts"))
 from build_icon import read_source, dib, SIZES
@@ -35,11 +35,13 @@ for size in (16,32,48,256):
         i=40+((size-1-y)*size+x)*4
         b,g,r,a=raw[i:i+4]
         return r,g,b,a
-    assert pixel(0,0)[3]==pixel(size//2,size//2)[3]==0
+    assert all(pixel(x,y)[3]==0 for x,y in ((0,0),(size-1,0),(0,size-1),(size-1,size-1)))
+    assert pixel(size//2,size//2)==(26,28,32,255)
+    assert pixel(size//2,0)==(26,28,32,255)
     colors=[pixel(x,y) for y in range(size) for x in range(size)]
     assert any(r>200 and g<115 and b<110 and a>=96 for r,g,b,a in colors)
     assert any(r>200 and 115<=g<185 and b<100 and a>=96 for r,g,b,a in colors)
     assert any(r>200 and g>=185 and b<120 and a>=96 for r,g,b,a in colors)
     assert any(r<110 and g>155 and b<160 and a>=96 for r,g,b,a in colors)
 assert SIZES==(16,20,24,32,40,48,64,128,256)
-print("PASS: transparent four-color icon raster regression")
+print("PASS: dark-backed four-color icon raster regression")
