@@ -411,11 +411,15 @@ namespace VaumisDevLauncher
                 RefreshOwnedCliControls();
                 DrainConnectionQueue(); if(connectionQueue.Count==0&&!ConnectionWorkerBusy())MaintainCodexReadiness();
                 if(connectionQueue.Count==0&&!ConnectionWorkerBusy())MaintainClaudeReadiness();
+                if(CanRecoverExpiredClaude())
+                {
+                    claudeState.Stage="Connection not verified";claudeState.Status="Connection not verified";
+                }
                 bool expired=false;foreach(var state in new[]{codexState,claudeState})if(state.Route!=null&&!state.Guard.IsFresh()&&
                     !(state==codexState&&(codexRefresh!=null||codexRecoveryPending||codexRecoveryAttempts>=RouteSessionGuard.MaxAutomaticRecoveryAttempts||CanRecoverExpiredCodex()))&&
-                    !(state==claudeState&&(claudeRefresh!=null||claudeRecoveryPending||claudeRecoveryAttempts>=RouteSessionGuard.MaxAutomaticRecoveryAttempts)))
+                    !(state==claudeState&&(claudeRefresh!=null||claudeRecoveryPending||claudeRecoveryAttempts>=RouteSessionGuard.MaxAutomaticRecoveryAttempts||CanRecoverExpiredClaude())))
                     {state.Reset();state.Status="Launch verification expired; existing sessions are unaffected.";expired=true;}
-                if((codexRefresh!=null||codexRecoveryPending||CanRecoverExpiredCodex()||claudeRefresh!=null||claudeRecoveryPending)&&
+                if((codexRefresh!=null||codexRecoveryPending||CanRecoverExpiredCodex()||claudeRefresh!=null||claudeRecoveryPending||CanRecoverExpiredClaude())&&
                     ((codexState.Route!=null&&!codexState.Guard.IsFresh())||(claudeState.Route!=null&&!claudeState.Guard.IsFresh())))RenderUpdate();
                 if(expired){progress.Value=CurrentCheck.Progress;phase.Text=CurrentCheck.Stage;status.Text=CurrentCheck.Status;routeSummary.Text=mode.Text+" route • "+(guard.IsFresh()?"Checks completed":"Not verified");RefreshClients();RenderUpdate();}
                 if(claudeDesktopInventoryOperation==null&&claudeDesktopTone=="success"&&!claudeDesktopGuard.IsFresh()){claudeDesktopVerifiedId=null;claudeDesktopTone="neutral";claudeDesktopInventoryEvidence="Desktop verification expired or unavailable.";RenderUpdate();}
@@ -1131,7 +1135,7 @@ namespace VaumisDevLauncher
             SetConnectionButton((WorkspaceButton)scan,cliTone,codexSelected?codexCaption:claudeCaption,codexSelected?"Codex CLI":"Claude Code CLI",SelectedCheck);
             SetToolState(desktopStateText,desktopNetworkBusy?"busy":desktopTone,desktopRegistration!=null||desktopTone=="error"||desktopEvidence=="Cancelled"?desktopEvidence:null);
             SetToolState(codexStateText,((WorkspaceButton)daily).StatusTone,((WorkspaceButton)daily).StatusTone=="error"||(((WorkspaceButton)daily).StatusTone=="warning"&&codexState.Stage=="Connection not verified"&&codexState.Route!=null)?codexState.Status:codexState.Route!=null&&codexState.Guard.IsFresh()?codexState.Auth?(codexState.Doctor?"Network checks passed":"WebSocket or HTTP not confirmed."):"Local sign-in not confirmed":null);
-            SetToolState(claudeStateText,claudeCheck.StatusTone,claudeState.InstallerResult!=null||claudeCheck.StatusTone=="error"||claudeState.WebsiteWarning||claudeState.Stage=="Sign-in unconfirmed"?claudeState.Status:claudeState.Route!=null&&claudeState.Guard.IsFresh()?claudeState.Auth?"HTTPS and local sign-in verified; model not tested.":"Local sign-in not confirmed":null);
+            SetToolState(claudeStateText,claudeCheck.StatusTone,claudeState.InstallerResult!=null||claudeCheck.StatusTone=="error"||claudeState.WebsiteWarning||claudeState.Stage=="Sign-in unconfirmed"||(claudeCheck.StatusTone=="warning"&&claudeState.Route!=null&&claudeState.Stage=="Connection not verified")?claudeState.Status:claudeState.Route!=null&&claudeState.Guard.IsFresh()?claudeState.Auth?"HTTPS and local sign-in verified; model not tested.":"Local sign-in not confirmed":null);
             var connectionButton=(WorkspaceButton)navigation["Connection"];
             connectionButton.StatusTone=connectionTone;
             connectionButton.AccessibleDescription=L(connectionTone=="success"?"Readiness checks passed":connectionTone=="busy"?"Checking environment":(connectionTone=="warning"||connectionTone=="error")?"Review check results":"Ready to check");
@@ -1165,7 +1169,7 @@ namespace VaumisDevLauncher
             if(state.Stage=="Check failed"||state.Stage=="Endpoint check stopped"||state.Stage=="Client discovery failed")return "error";
             if(state.Guard.IsFresh()&&state.Route!=null)
                 return state.Auth&&(!codex||state.Doctor)&&!state.WebsiteWarning?"success":"warning";
-            if(codex&&state.Route!=null&&state.Stage=="Connection not verified")return "warning";
+            if(state.Route!=null&&state.Stage=="Connection not verified")return "warning";
             return "neutral";
         }
         private static string ClientConnectionCaption(ClientCheck state,string tone,bool installing,bool valid)
@@ -2920,9 +2924,15 @@ namespace VaumisDevLauncher
                 d.StopCodexRefresh();
                 d.ScheduleClaudeRefresh();
                 if(d.claudeRecoveryPending||d.claudeRefreshDue<=d.claudeRefreshClock.ElapsedMilliseconds)return false;
+                long claudeGeneration;
+                if(!d.claudeState.Guard.TryCaptureFresh(out claudeGeneration)||!d.claudeState.Guard.TryRevoke(claudeGeneration))return false;
                 d.ScheduleClaudeRecovery("synthetic transient");
                 if(!d.claudeRecoveryPending||d.claudeRecoveryAttempts!=1||d.claudeRefreshDue<=d.claudeRefreshClock.ElapsedMilliseconds)return false;
+                d.RenderUpdate();
+                if(d.claudeCheck.StatusTone!="warning"||d.claudeOpen.Enabled||!d.codexOpen.Enabled||d.claudeStateText.Text!=d.L("Connection not verified"))return false;
                 d.StopClaudeRefresh();
+                if(!d.claudeState.Guard.TryComplete(d.claudeState.Guard.Begin()))return false;
+                d.claudeState.Stage="Network checks passed";
                 d.desktopVerifiedRoute=route;
                 if(!d.desktopGuard.TryComplete(d.desktopGuard.Begin()))return false;
                 d.ScheduleDesktopRecovery("synthetic transient");
@@ -3401,15 +3411,19 @@ namespace VaumisDevLauncher
             claudeState.Status="Connection not verified";
             Write("[claude] Temporary readiness failure; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. Existing CLI process remains untouched.");
         }
+        private bool CanRecoverExpiredClaude()
+        {
+            return !offlineMode&&!closing&&claudeRefreshDue!=Int64.MaxValue&&claudeState.Route!=null&&claudeState.Exe!=null&&claudeState.Folder!=null&&claudeState.Auth&&!claudeState.WebsiteWarning&&Interlocked.CompareExchange(ref networkNotificationPending,0,0)==0&&claudeState.Guard.HasNaturallyExpiredAuthorization();
+        }
         private void MaintainClaudeReadiness()
         {
             if(offlineMode||closing||claudeRefresh!=null||updating||launchPending||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||(activityRunning&&activityClient=="claude"))return;
-            if(claudeState.WebsiteWarning||claudeState.Route==null||claudeState.Exe==null||claudeState.Folder==null||(!claudeRecoveryPending&&claudeRecoveryAttempts<RouteSessionGuard.MaxAutomaticRecoveryAttempts&&!claudeState.Guard.IsFresh()))return;
+            if(claudeState.WebsiteWarning||!claudeState.Auth||claudeState.Route==null||claudeState.Exe==null||claudeState.Folder==null||(!claudeRecoveryPending&&!claudeState.Guard.IsFresh()&&!CanRecoverExpiredClaude()))return;
             if(claudeRefreshClock.ElapsedMilliseconds>=claudeRefreshDue)RefreshClaudeReadiness();
         }
         private async void RefreshClaudeReadiness()
         {
-            if(closing||claudeRefresh!=null||claudeState.Route==null||updating||launchPending||(activityRunning&&activityClient=="claude"))return;
+            if(offlineMode||closing||claudeRefresh!=null||claudeState.Route==null||!claudeState.Auth||claudeState.WebsiteWarning||updating||launchPending||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||(activityRunning&&activityClient=="claude"))return;
             long lease=0,startedAt=0,recoveryGeneration=0;
             bool recovery=claudeRecoveryPending;
             if(recovery)
@@ -3417,7 +3431,15 @@ namespace VaumisDevLauncher
                 if(Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
                 recoveryGeneration=claudeState.Guard.Begin();lease=recoveryGeneration;claudeRecoveryPending=false;
             }
-            else if(!claudeState.Guard.TryCaptureRefresh(out lease,out startedAt))return;
+            else
+            {
+                if(!claudeState.Guard.TryCaptureScheduledRefresh(CanRecoverExpiredClaude(),out lease,out startedAt,out recovery))return;
+                if(recovery)
+                {
+                    recoveryGeneration=lease;claudeState.Stage="Connection not verified";claudeState.Status="Connection not verified";
+                    Write("[claude] Readiness lease expired while waiting; full same-route verification required. Existing CLI process remains untouched.");
+                }
+            }
             RouteProfile prior=claudeState.Route;
             string exe=claudeState.Exe,project=claudeState.Folder,path=claudeState.SearchPath,chosenMode=mode.Text,chosenProxy=proxy.Text;
             var endpoints=new[]{new Uri("https://api.anthropic.com/"),new Uri("https://claude.ai/")};
@@ -3430,7 +3452,10 @@ namespace VaumisDevLauncher
                 own.Token.ThrowIfCancellationRequested();
                 if(!prior.SameRoute(profile)){failure="Configured route changed. Verify again.";return;}
                 if(!await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token))
-                {failure="Configured local proxy is unavailable.";return;}
+                {failure="Configured local proxy is unavailable.";transient=true;return;}
+                bool sameClient=await Task.Run(delegate{return Directory.Exists(project)&&File.Exists(exe);},own.Token);
+                own.Token.ThrowIfCancellationRequested();
+                if(!sameClient){failure="Previously verified client or project is unavailable.";return;}
                 ProcessStartInfo authInfo=CliPathGuard.Create(exe,"auth status",false,Environment.SystemDirectory,path);profile.Apply(authInfo);ProviderDiagnostics.UseOfficialClaudeAccount(authInfo);
                 ProbeResult auth=await Task.Run(delegate{return DiagnosticRunner.Run(authInfo,15000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
@@ -3441,7 +3466,6 @@ namespace VaumisDevLauncher
                     HttpsProbe probe=await Task.Run(delegate{return profile.Probe(endpoints[i],own.Token);},own.Token);
                     own.Token.ThrowIfCancellationRequested();
                     Write("[claude] "+endpoints[i].Host+": "+probe.Detail+"; origin status="+probe.Status+"; proxy CONNECT="+probe.ConnectStatus);
-                    if(endpoints[i].Host=="api.anthropic.com"&&probe.Reachable)apiReachable=true;
                     if(!probe.Reachable&&probe.TransientTransportFailure)
                     {
                         transient=true;
@@ -3461,6 +3485,10 @@ namespace VaumisDevLauncher
                         own.Token.ThrowIfCancellationRequested();
                         Write("[claude] "+endpoints[i].Host+" recheck: "+probe.Detail+"; origin status="+probe.Status+"; proxy CONNECT="+probe.ConnectStatus);
                     }
+                    // Classify the final result, not the initial failed probe.
+                    // A successful retry must not carry a stale transient flag.
+                    transient=!probe.Reachable&&probe.TransientTransportFailure;
+                    if(endpoints[i].Host=="api.anthropic.com")apiReachable=probe.Reachable;
                     if(!probe.Reachable)
                     {
                         if(apiReachable&&IsAdvisoryClaudeWebsiteFailure(apiReachable,endpoints[i],probe))
@@ -3477,7 +3505,7 @@ namespace VaumisDevLauncher
                 RouteProfile current=await Task.Run(delegate{return RouteProfile.Select(chosenMode,chosenProxy,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(!profile.SameRoute(current)){transient=false;failure="Configured route changed. Verify again.";return;}
-                if(closing||claudeState.Route!=prior||claudeState.Exe!=exe||mode.Text!=chosenMode||proxy.Text!=chosenProxy||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
+                if(closing||claudeState.Route!=prior||claudeState.Exe!=exe||claudeState.Folder!=project||claudeState.SearchPath!=path||mode.Text!=chosenMode||proxy.Text!=chosenProxy||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
                 bool completed=recovery?claudeState.Guard.TryComplete(recoveryGeneration):claudeState.Guard.TryCompleteRefresh(lease,startedAt);
                 if(!completed)return;
                 claudeState.Auth=authState==ClaudeAuthState.Configured;
