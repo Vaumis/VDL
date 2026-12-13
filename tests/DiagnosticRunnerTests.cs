@@ -147,7 +147,21 @@ internal static class DiagnosticRunnerTests
             structured.Output=splitJson.Replace("unclassified provider HTTP failure",denial);
             Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"split with explicit denial or security evidence refused");
         }
+        // Successful checks and report metadata may name security mechanisms.
+        structured.Output=splitJson.Replace("\"checks\":{","\"runtime\":{\"TLS\":\"verified\",\"authentication\":\"configured\",\"policy\":\"standard\",\"certificate\":\"valid\"},\"checks\":{\"network.authentication\":{\"id\":\"network.authentication\",\"status\":\"ok\",\"details\":{\"TLS\":\"enabled\",\"certificate\":\"verified\"}},");
+        Check(ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"healthy TLS/auth/policy metadata is not a denial");
+        ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed,"healthy metadata cannot authorize a failed HTTP report");
+        string metadataSplit=structured.Output;
+        foreach(string evidence in new[]{"HTTP 403","TLS handshake failed","certificate untrusted","authentication required","policy restriction","quota exhausted","invalid token"})
+        {
+            structured.Output=metadataSplit.Replace("\"certificate\":\"verified\"","\"certificate\":\"verified\",\"error\":\""+evidence+"\"");
+            Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"explicit negative evidence outside HTTP check refused");
+        }
+        structured.Output=metadataSplit.Replace("\"TLS\":\"enabled\"","\"tlsVerified\":false");
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"explicit false TLS verification refused");
         structured.Output=splitJson.Replace("\"network.websocket_reachability\",\"status\":\"ok\"","\"network.websocket_reachability\",\"status\":\"warning\"");
+        Check(ProviderDiagnostics.CodexBackgroundSplitDecision(structured)=="not an isolated HTTP/WebSocket split","fixed split decision explains refusal");
         Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"split with unhealthy WebSocket refused");
         structured.Output=splitJson.Replace("\"schemaVersion\":1","\"schemaVersion\":2");
         Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"unknown split schema refused");

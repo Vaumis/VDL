@@ -2302,9 +2302,9 @@ namespace VaumisDevLauncher
                 else WriteActivity(authOk ? "Official CLI reports local authentication configured." : "Local authentication not confirmed; consult official support if needed.");
                 if(selectedTool=="claude"&&!authOk)
                 {
-                    SetCheckStatus(owner,"Claude Code requires an eligible Claude plan.");
+                    SetCheckStatus(owner,"Local sign-in not confirmed");
                     Stage(0,"Sign-in unconfirmed",owner);
-                    WriteActivity("Official Claude sign-in is not confirmed; no endpoint probe or model request was sent by this check. Open remains disabled.");
+                    WriteActivity("Official Claude sign-in is not confirmed; no endpoint probe or model request was sent by this check. Open remains disabled. If eligible, sign in using the official Claude CLI (claude auth login), then recheck. Account plan has not been verified.");
                     return;
                 }
                 Stage(4, "4 / 6   Check selected network route",owner);
@@ -3380,6 +3380,7 @@ namespace VaumisDevLauncher
                     bool split=ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(doctor);
                     transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor)||split;
                     Write("[codex] "+ProviderDiagnostics.CodexFailureEvidence(doctor));
+                    Write("[codex] Background split decision: "+ProviderDiagnostics.CodexBackgroundSplitDecision(doctor)+".");
                     if(split)Write("[codex] Readiness unconfirmed, not a session disconnect. Delayed same-route observation only.");
                     return;
                 }
@@ -3674,7 +3675,7 @@ namespace VaumisDevLauncher
                 var package=await Task.Run(delegate{return DiagnosticRunner.Run(DesktopActivation.HealthCheck(),10000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(DesktopActivation.PackageHealth(package)!="ok"){failure="Desktop package or registration needs attention.";return;}
-                if(!await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token)){failure="Configured local proxy is unavailable.";return;}
+                if(!await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token)){failure="Configured local proxy is unavailable.";transient=true;return;}
                 ProcessStartInfo bundled=DesktopActivation.BundledDoctor();profile.Apply(bundled);
                 ProbeResult doctor=await Task.Run(delegate{return DiagnosticRunner.Run(bundled,65000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
@@ -3694,12 +3695,14 @@ namespace VaumisDevLauncher
                     var retryRoute=await Task.Run(delegate{return RouteProfile.Select("System",null,endpoints);},own.Token);
                     own.Token.ThrowIfCancellationRequested();
                     if(!profile.SameRoute(retryRoute)){transient=false;failure="Configured route changed. Verify again.";return;}
+                    transient=false; // Identity and integrity failures must not inherit a transport retry decision.
                     var retryRegistration=await Task.Run(delegate{return DiagnosticRunner.Run(DesktopActivation.Discovery(),10000,own.Token);},own.Token);
                     own.Token.ThrowIfCancellationRequested();
                     if(!String.Equals(expectedId,DesktopActivation.SelectId(retryRegistration),StringComparison.OrdinalIgnoreCase)){failure="Desktop verification expired or unavailable.";return;}
                     var retryHealth=await Task.Run(delegate{return DiagnosticRunner.Run(DesktopActivation.HealthCheck(),10000,own.Token);},own.Token);
                     own.Token.ThrowIfCancellationRequested();
                     if(DesktopActivation.PackageHealth(retryHealth)!="ok"){failure="Desktop package or registration needs attention.";return;}
+                    if(!await Task.Run(delegate{return retryRoute.CheckLocalListener(1500,own.Token);},own.Token)){failure="Configured local proxy is unavailable.";transient=true;return;}
                     var retry=DesktopActivation.BundledDoctor();retryRoute.Apply(retry);
                     doctor=await Task.Run(delegate{return DiagnosticRunner.Run(retry,45000,own.Token);},own.Token);
                     own.Token.ThrowIfCancellationRequested();
@@ -3712,6 +3715,7 @@ namespace VaumisDevLauncher
                     bool split=ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(doctor);
                     transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor)||split;
                     failure="Desktop found; connection not verified.";
+                    Write("[desktop] Background split decision: "+ProviderDiagnostics.CodexBackgroundSplitDecision(doctor)+".");
                     if(split)Write("[desktop] Readiness unconfirmed, not a session disconnect. Delayed same-route observation only.");
                     return;
                 }
