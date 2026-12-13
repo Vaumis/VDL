@@ -137,6 +137,30 @@ internal static class DiagnosticRunnerTests
         Check(!confirmed,"structured nonzero exit refused");
         structured.Output="{\"schemaVersion\":1,\"overallStatus\":\"fail\",\"checks\":{\"network.provider_reachability\":{\"id\":\"network.provider_reachability\",\"status\":\"fail\",\"details\":{\"error\":\"unclassified provider HTTP failure\"}},\"network.websocket_reachability\":{\"id\":\"network.websocket_reachability\",\"status\":\"ok\"}}}";
         Check(ProviderDiagnostics.CodexFailureEvidence(structured).Contains("while WebSocket succeeded"),"HTTP failure with healthy WebSocket is explicit");
+        string splitJson=structured.Output;
+        Check(ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"isolated HTTP fail with healthy WebSocket allows delayed background observation");
+        Check(!ProviderDiagnostics.CodexSameRouteRetryEligible(structured),"split observation does not enable initial or immediate retry");
+        ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed,"split observation never authorizes launch");
+        foreach(string denial in new[]{"HTTP 401","HTTP 403","HTTP 407","HTTP 429","HTTP 451","certificate rejected","TLS handshake rejected","policy restriction","invalid token","quota exceeded","access blocked"})
+        {
+            structured.Output=splitJson.Replace("unclassified provider HTTP failure",denial);
+            Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"split with explicit denial or security evidence refused");
+        }
+        structured.Output=splitJson.Replace("\"network.websocket_reachability\",\"status\":\"ok\"","\"network.websocket_reachability\",\"status\":\"warning\"");
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"split with unhealthy WebSocket refused");
+        structured.Output=splitJson.Replace("\"schemaVersion\":1","\"schemaVersion\":2");
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"unknown split schema refused");
+        structured.Output=splitJson.Replace("\"overallStatus\":\"fail\"","\"overallStatus\":\"ok\"");
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"inconsistent split overall status refused");
+        structured.Output=splitJson.Replace("\"network.websocket_reachability\":{","\"other\":{\"id\":\"other\",\"status\":\"fail\"},\"network.websocket_reachability\":{");
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"additional failed check refused");
+        structured.Output=splitJson;structured.OutputComplete=false;
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"incomplete split refused");
+        structured.OutputComplete=true;structured.TimedOut=true;
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"timed out split refused");
+        structured.TimedOut=false;structured.ExitCode=2;
+        Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"unexpected exit refused");
         structured.Output=doctorJson;structured.ExitCode=0;
         structured.ExitCode=0;structured.Output=doctorJson.Replace("\"schemaVersion\":1","\"schemaVersion\":2");ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
         Check(!confirmed,"unknown structured schema refused");

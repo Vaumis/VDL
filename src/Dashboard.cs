@@ -1165,6 +1165,7 @@ namespace VaumisDevLauncher
             if(state.Stage=="Check failed"||state.Stage=="Endpoint check stopped"||state.Stage=="Client discovery failed")return "error";
             if(state.Guard.IsFresh()&&state.Route!=null)
                 return state.Auth&&(!codex||state.Doctor)&&!state.WebsiteWarning?"success":"warning";
+            if(codex&&state.Route!=null&&state.Stage=="Connection not verified")return "warning";
             return "neutral";
         }
         private static string ClientConnectionCaption(ClientCheck state,string tone,bool installing,bool valid)
@@ -2952,9 +2953,9 @@ namespace VaumisDevLauncher
                 if(d.refreshingOwnedCliControls||d.codexState.DisconnectPending||!d.daily.Enabled||!d.scan.Enabled||d.CanOpenCli(d.codexState)||!d.CanOpenCli(d.claudeState)||!d.codexState.Session.StartsWith("All launcher-owned CLI processes ended"))return false;
                 d.codexState.Route=route;d.codexState.Exe="synthetic.exe";d.codexState.Auth=d.codexState.Doctor=true;
                 if(!d.codexState.Guard.TryComplete(d.codexState.Guard.Begin()))return false;
-                d.codexState.Guard.Invalidate();d.codexRecoveryPending=true;
-                d.codexRefreshDue=d.codexRefreshClock.ElapsedMilliseconds+30000;d.RenderUpdate();
-                if(d.codexOpen.Enabled||!d.codexDisconnect.Enabled||!d.claudeOpen.Enabled)return false;
+                d.codexState.Guard.Invalidate();d.ScheduleCodexRecovery("synthetic split readiness");
+                d.RenderUpdate();
+                if(d.codexOpen.Enabled||!d.codexDisconnect.Enabled||!d.claudeOpen.Enabled||((WorkspaceButton)d.daily).StatusTone!="warning")return false;
                 using(var other=new CancellationTokenSource())
                 {
                     d.active=other;d.BeginActivity("claude",true,"Synthetic Claude check");
@@ -3248,7 +3249,7 @@ namespace VaumisDevLauncher
             codexRefreshDue=codexRefreshClock.ElapsedMilliseconds+RouteSessionGuard.RecoveryDelayMilliseconds(attempt);
             codexState.Stage="Connection not verified";
             codexState.Status="Connection not verified";
-            Write("[codex] Temporary readiness failure; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. Existing CLI process remains untouched.");
+            Write("[codex] Readiness unconfirmed; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. Existing CLI process remains untouched.");
         }
         private bool CanRecoverExpiredCodex()
         {
@@ -3322,7 +3323,14 @@ namespace VaumisDevLauncher
                     Write("[codex] Automatic Doctor recheck: "+ProviderDiagnostics.CodexJsonSummary(doctor,out confirmed));
                     transient=!confirmed&&ProviderDiagnostics.CodexSameRouteRetryEligible(doctor);
                 }
-                if(!confirmed){transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor);Write("[codex] "+ProviderDiagnostics.CodexFailureEvidence(doctor));return;}
+                if(!confirmed)
+                {
+                    bool split=ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(doctor);
+                    transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor)||split;
+                    Write("[codex] "+ProviderDiagnostics.CodexFailureEvidence(doctor));
+                    if(split)Write("[codex] Readiness unconfirmed, not a session disconnect. Delayed same-route observation only.");
+                    return;
+                }
                 RouteProfile current=await Task.Run(delegate{return RouteProfile.Select(chosenMode,chosenProxy,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(!profile.SameRoute(current)){transient=false;failure="Configured route changed. Verify again.";return;}
@@ -3528,7 +3536,7 @@ namespace VaumisDevLauncher
             int attempt=++desktopRecoveryAttempts;
             desktopRecoveryPending=true;desktopRefreshDue=desktopRefreshClock.ElapsedMilliseconds+RouteSessionGuard.RecoveryDelayMilliseconds(attempt);
             desktopTone="warning";desktopEvidence="Connection not verified";
-            Write("[desktop] Transient readiness failure; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. No app restart or termination.");
+            Write("[desktop] Readiness unconfirmed; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. No app restart or termination.");
         }
         private void MaintainDesktopReadiness()
         {
@@ -3609,7 +3617,14 @@ namespace VaumisDevLauncher
                     ProviderDiagnostics.CodexJsonSummary(doctor,out confirmed);
                     transient=!confirmed&&ProviderDiagnostics.CodexSameRouteRetryEligible(doctor);
                 }
-                if(!confirmed){transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor);failure="Desktop found; connection not verified.";return;}
+                if(!confirmed)
+                {
+                    bool split=ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(doctor);
+                    transient=ProviderDiagnostics.CodexSameRouteRetryEligible(doctor)||split;
+                    failure="Desktop found; connection not verified.";
+                    if(split)Write("[desktop] Readiness unconfirmed, not a session disconnect. Delayed same-route observation only.");
+                    return;
+                }
                 RouteProfile current=await Task.Run(delegate{return RouteProfile.Select("System",null,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(!profile.SameRoute(current)){transient=false;failure="Configured route changed. Verify again.";return;}

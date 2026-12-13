@@ -135,6 +135,36 @@ namespace VaumisDevLauncher
         {
             return CodexTransientRetryEligible(result)||CodexWebSocketWarningRetryEligible(result);
         }
+        // Background only: a previously verified route may be observed again after
+        // an isolated, unclassified HTTP failure with a healthy WebSocket. This
+        // is uncertainty, not proof of a transient fault or a live model session.
+        // Do not use this to authorize launch or retry initial access checks.
+        internal static bool CodexBackgroundSplitRecheckEligible(ProbeResult result)
+        {
+            if(result==null||result.TimedOut||!result.OutputComplete||(result.ExitCode!=0&&result.ExitCode!=1))return false;
+            string text=(result.StandardOutput??result.Output??"").Trim();
+            if(text.Length==0||text.Length>24000)return false;
+            try
+            {
+                var root=new JavaScriptSerializer{MaxJsonLength=24000,RecursionLimit=24}.DeserializeObject(text) as Dictionary<string,object>;
+                object schema,overall,raw;
+                if(root==null||!root.TryGetValue("schemaVersion",out schema)||!Object.Equals(schema,1)||!root.TryGetValue("overallStatus",out overall)||!Object.Equals(overall,"fail")||!root.TryGetValue("checks",out raw))return false;
+                var checks=raw as Dictionary<string,object>;
+                if(checks==null||CheckStatus(checks,"network.provider_reachability")!="fail"||CheckStatus(checks,"network.websocket_reachability")!="ok")return false;
+                foreach(string key in checks.Keys)
+                {
+                    if(key=="network.provider_reachability")continue;
+                    if(CheckStatus(checks,key)!="ok")return false;
+                }
+                if(CodexFailureEvidence(result)!="Provider HTTP failed while WebSocket succeeded; detailed cause not classified. Inspect official Doctor locally.")return false;
+                // Explicit auth, policy, TLS, quota or proxy evidence always wins,
+                // even if it appears outside the failed HTTP check.
+                string evidence=new JavaScriptSerializer{MaxJsonLength=24000,RecursionLimit=24}.Serialize(root);
+                return !Regex.IsMatch(evidence,@"(?i)\b(401|403|407|429|451)\b|unauthori[sz]ed|forbidden|denied|certificate|\bTLS\b|\bSSL\b|rate.limit|authenticat|policy|quota|blocked|restricted|not permitted|proxy authentication|access.control|invalid token|expired token");
+            }
+            catch(ArgumentException){return false;}
+            catch(InvalidOperationException){return false;}
+        }
         // A successful HTTP probe with a WebSocket-only warning can be rechecked once.
         // Never retry on access/auth denial, TLS rejection, unknown schemas, or failed checks.
         internal static bool CodexWebSocketWarningRetryEligible(ProbeResult result)
