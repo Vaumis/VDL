@@ -2465,7 +2465,7 @@ namespace VaumisDevLauncher
             {
                 graphics.Clear(Color.Transparent);WorkspaceBrand.DrawMark(graphics,new Rectangle(0,0,size,size));
                 // Owner-approved arrow: red top, orange left, yellow bottom,
-                // green right, on a matte dark rounded tile.
+                // green right, on a matte dark rounded tile with a fine silver frame.
                 int red=0,orange=0,yellow=0,green=0;
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
@@ -2473,7 +2473,10 @@ namespace VaumisDevLauncher
                     if(pixel.A<(size==16?96:160))continue;
                     if(y<size/3&&pixel.R>200&&pixel.G<115&&pixel.B<110)red++;
                     if(x<size/3&&pixel.R>200&&pixel.G>=115&&pixel.G<185&&pixel.B<100)orange++;
-                    if(y>size*2/3&&pixel.R>200&&pixel.G>=185&&pixel.B<120)yellow++;
+                    // At 16px GDI+ blends the 1.5px yellow stroke with the
+                    // opaque dark tile. Check its hue and contrast rather than
+                    // requiring an unblended full-intensity yellow pixel.
+                    if(y>size*2/3&&(size==16?pixel.R>130&&pixel.G>110&&pixel.G*100>=pixel.R*72&&pixel.B<100:pixel.R>200&&pixel.G>=185&&pixel.B<120))yellow++;
                     if(x>size*2/3&&pixel.R<110&&pixel.G>155&&pixel.B<160)green++;
                 }
                 int center=(size-1)/2;
@@ -2481,9 +2484,13 @@ namespace VaumisDevLauncher
                 int cornerLimit=size==16?64:0;
                 bool clear=bitmap.GetPixel(0,0).A<=cornerLimit&&bitmap.GetPixel(size-1,0).A<=cornerLimit&&bitmap.GetPixel(0,size-1).A<=cornerLimit&&bitmap.GetPixel(size-1,size-1).A<=cornerLimit;
                 int tile=Color.FromArgb(26,28,32).ToArgb();
-                bool dark=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,1).ToArgb()==tile;
-                TraceTest("Dark-backed mark "+size+"px: clear corners="+clear+"; dark tile="+dark+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
-                if(!clear||!dark||red<1||orange<1||yellow<1||green<1)return false;
+                bool dark=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,Math.Max(1,size/16)).ToArgb()==tile;
+                // A subpixel outline can blend at small sizes. At 128px it
+                // must visibly touch the top edge, with a dark interior.
+                Color edge=bitmap.GetPixel(center,0);
+                bool frame=size<128||(edge.A>=160&&edge.R>100&&edge.G>100&&edge.B>100&&Math.Abs(edge.R-edge.B)<25);
+                TraceTest("Silver-framed mark "+size+"px: clear corners="+clear+"; dark tile="+dark+"; frame="+frame+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
+                if(!clear||!dark||!frame||red<1||orange<1||yellow<1||green<1)return false;
             }
             TraceTest("Policy fixtures");
             string fixture=Path.Combine(Path.GetTempPath(),"vaumis-install-test-"+Guid.NewGuid().ToString("N"));

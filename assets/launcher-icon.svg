@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>VAUMIS Dev Launcher — Four-color arrow</title>
-  <desc>Owner-approved continuous arrow: red left, orange down, yellow right, green up. Matte dark #1A1C20 rounded-square background, transparent outer corners.</desc>
+  <desc>Owner-approved continuous arrow: red left, orange down, yellow right, green up. Matte dark #1A1C20 rounded square, 2.5-unit silver #BFC4CB outline flush with the viewport, transparent rounded corners.</desc>
   <defs>
     <linearGradient id="red-orange" gradientUnits="userSpaceOnUse" x1="151" y1="48" x2="48" y2="82"><stop offset="0" stop-color="#F04444"/><stop offset=".55" stop-color="#F04444"/><stop offset="1" stop-color="#FF8B24"/></linearGradient>
     <linearGradient id="orange-yellow" gradientUnits="userSpaceOnUse" x1="48" y1="82" x2="82" y2="208"><stop offset="0" stop-color="#FF8B24"/><stop offset=".6" stop-color="#FF8B24"/><stop offset="1" stop-color="#FFD43B"/></linearGradient>
     <linearGradient id="yellow-green" gradientUnits="userSpaceOnUse" x1="82" y1="208" x2="208" y2="174"><stop offset="0" stop-color="#FFD43B"/><stop offset=".55" stop-color="#FFD43B"/><stop offset="1" stop-color="#25C96F"/></linearGradient>
   </defs>
-  <rect x="0" y="0" width="256" height="256" rx="44" fill="#1A1C20"/>
+  <rect x="0" y="0" width="256" height="256" rx="44" fill="#BFC4CB"/>
+  <rect x="2.5" y="2.5" width="251" height="251" rx="41.5" fill="#1A1C20"/>
   <path d="M151 48 H82 Q48 48 48 82" fill="none" stroke="url(#red-orange)" stroke-width="24" stroke-linejoin="round"/>
   <circle cx="151" cy="48" r="12" fill="#F04444"/>
   <path d="M48 82 V174 Q48 208 82 208" fill="none" stroke="url(#orange-yellow)" stroke-width="24" stroke-linejoin="round"/>

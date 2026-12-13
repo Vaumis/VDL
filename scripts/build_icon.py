@@ -260,8 +260,10 @@ def main():
     out.parent.mkdir(parents=True,exist_ok=True)
     shapes=read_source()
     symbol=read_source("launcher-symbol.svg")
-    if shapes!=symbol or symbol[0]!=("rect",(0,0,256,256,44),(26,28,32)) or any(s[0] not in ("polyline","circle") for s in symbol[1:]):
-        raise ValueError("The app icon and sidebar must use the same dark-backed four-color vector mark")
+    frame=[("rect",(0,0,256,256,44),(191,196,203)),
+           ("rect",(2.5,2.5,251,251,41.5),(26,28,32))]
+    if shapes!=symbol or symbol[:2]!=frame or any(s[0] not in ("polyline","circle") for s in symbol[2:]):
+        raise ValueError("The app icon and sidebar must use the same silver-framed four-color vector mark")
     if len(sys.argv)>2:
         write_vector_control(Path(sys.argv[2]),symbol)
     entries=[]
