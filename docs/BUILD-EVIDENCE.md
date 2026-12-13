@@ -115,3 +115,6 @@ Source 35b113666898fb2ea40bcefb9e3e998b9849a8f5; Windows CI 47155858323 successf
 
 ## 2.4.12 verified build
 Source 42420e799fa1ee0dee7a5a12d9a0737600eb6b38; CI 47158492422 successful. 407 automated core/install assertions including 20 independent appearance tests. EXE SHA-256 ed2aff06cb74f09a639d33bca690f033c61700c6fc2846a93303e56d79984365. Artifact 15750839921 expires 2026-12-10T17:07:44Z. Device acceptance pending; user reports functional and icon regressions.
+
+## 2.4.49 verified public preview
+Source `bc472b258406743f0eadae0144454f221846dbf7`; Windows run 49160704438, validation and publication succeeded. Release 480789418, tag `v2.4.49-preview`, ZIP SHA-256 `d1f59b4742590249476a7468643c1e837574a89aec8ccc804eca71a63cfa3b95`, EXE SHA-256 `55712f987e7411efa4bb085a1e1c86324f95787cab11446142526753c502fd1f`. Legacy notice points to the exact validated artifact 16696480422, expires 2026-12-20T20:40:55Z. Public notice points to the versioned release page, not the temporary Actions artifact; its 30-day metadata validity is independent of release asset lifetime. No unsigned automatic install. Real-device acceptance and publisher signing remain pending.
