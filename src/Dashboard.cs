@@ -1038,7 +1038,7 @@ namespace VaumisDevLauncher
             updateButton.Tag=updateButton.Enabled?"primary":"secondary";
             ApplyTheme(previewDownload,theme.Text!="Light");ApplyTheme(updateButton,theme.Text!="Light");
             previewDetails.Visible=standalone&&!ReleaseUpdate.TrustConfigured;
-            previewDetails.Text=previewNotice!=null&&PreviewFresh()?"SHA-256: "+previewNotice.Digest:"Unsigned preview: manual download only. Automatic installation is disabled.";
+            previewDetails.Text=previewNotice!=null&&PreviewFresh()?(previewNotice.IsPublicRelease?"ZIP SHA-256: ":"EXE SHA-256: ")+previewNotice.Digest:"Unsigned preview: manual download only. Automatic installation is disabled.";
             desktop.Enabled=DesktopCanOpen();
             autoUpdates.Enabled=standalone;
             autoRepair.Enabled=autoRepairClaude.Enabled=active==null&&!updating;
@@ -1064,11 +1064,12 @@ namespace VaumisDevLauncher
             desktopHint.Visible=codexSelected&&mode.Text=="Manual";
             status.Visible=!idle&&!desktopChecking&&!activityRunning;
             readinessSummary.Visible=false;
-            missingClientSetup.Visible=idle&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible);
+            bool claudeSignInHelp=!codexSelected&&claudeState.Stage=="Sign-in unconfirmed";
+            missingClientSetup.Visible=idle&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible||claudeSignInHelp);
             bool claudePolicyBlocked=!codexSelected&&ClaudeInstallPolicyBlocked();
             installClaude.Visible=installClaudeDetails.Visible=idle&&!codexSelected&&!claudePolicyBlocked&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible);
             installClaude.Enabled=installClaudeDetails.Enabled=idle&&!codexSelected&&!claudePolicyBlocked&&mode.Text=="System";
-            claudeSetupDetails.Visible=idle&&claudePolicyBlocked;
+            claudeSetupDetails.Visible=idle&&(claudePolicyBlocked||claudeSignInHelp);
             repairNow.Visible=repairDetails.Visible=idle&&CurrentCheck.RepairEligible;repairNow.Enabled=repairDetails.Enabled=idle&&ValidRouteInput(mode.Text,proxy.Text);
             desktopHome.Enabled=desktopDetailsOpen.Enabled=desktop.Enabled=DesktopCanOpen();desktopCheck.Enabled=desktopDetailsCheck.Enabled=CanRequestCheck(CheckTarget.CodexDesktop);
             desktopStopMonitoring.Enabled=managedCliPreview&&!closing&&!codexDesktopMonitoringStopped&&(desktopChecking||desktopRefresh!=null||desktopVerifiedRoute!=null||desktopActivationPending!=null);
@@ -2924,7 +2925,9 @@ namespace VaumisDevLauncher
                 if(!d.codexOpen.Enabled||!d.claudeOpen.Enabled||!d.codexDisconnect.Enabled)return false;
                 d.claudeState.Auth=false;d.RenderUpdate();
                 if(d.claudeOpen.Enabled||!d.codexOpen.Enabled)return false; // unconfirmed sign-in never authorizes launch
-                d.claudeState.Auth=true;d.RenderUpdate();
+                d.tool.SelectedIndex=1;d.claudeState.Stage="Sign-in unconfirmed";d.RenderUpdate();
+                if(!d.missingClientSetup.Visible||!d.claudeSetupDetails.Visible||d.claudeOpen.Enabled)return false;
+                d.claudeState.Stage="Network checks passed";d.claudeState.Auth=true;d.tool.SelectedIndex=0;d.RenderUpdate();
                 d.ScheduleCodexRecovery("synthetic transient");
                 if(!d.codexRecoveryPending||d.codexRecoveryAttempts!=1||d.codexRefreshDue<=d.codexRefreshClock.ElapsedMilliseconds)return false;
                 d.StopCodexRefresh();

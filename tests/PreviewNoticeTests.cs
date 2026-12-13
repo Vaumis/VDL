@@ -28,6 +28,17 @@ internal static class PreviewNoticeTests
         Reject(delegate{PreviewNotice.Parse(json.Replace("47149563950","-1"),current,now);});
         Reject(delegate{PreviewNotice.Parse(json.TrimEnd('}')+",\"url\":\"https://example.invalid\"}",current,now);});
         Reject(delegate{PreviewNotice.Parse(json.Replace("2026-12-10T16:22:46Z","tomorrow"),current,now);});
+        string publicJson=json.Replace("unsigned-preview","unsigned-public-preview").Replace("artifact_id","release_id");
+        var release=PreviewNotice.Parse(publicJson,current,now);
+        Check(release.IsPublicRelease&&release.Release==15748682980&&release.Artifact==0,"public release identity");
+        Check(!p.IsPublicRelease&&p.Release==0,"legacy notice retained");
+        Check(release.DownloadPage=="https://github.com/Vaumis/vaumis-dev-launcher/releases/tag/v2.4.9-preview","public versioned release page, no Actions login required");
+        Check(release.EvidencePage==p.EvidencePage&&release.Digest==hash,"public checksum and build evidence retained");
+        Check(PreviewNotice.Parse(publicJson,release.Version,now)==null,"public equal version");
+        Reject(delegate{PreviewNotice.Parse(publicJson,current,release.ExpiresUtc);});
+        Reject(delegate{PreviewNotice.Parse(publicJson.Replace("release_id","artifact_id"),current,now);});
+        Reject(delegate{PreviewNotice.Parse(publicJson.Replace("15748682980","0"),current,now);});
+        Reject(delegate{PreviewNotice.Parse(publicJson.TrimEnd('}')+",\"url\":\"https://example.invalid\"}",current,now);});
         Console.WriteLine("PASS: "+count+" unsigned-preview notice assertions");return 0;
     }
 }
