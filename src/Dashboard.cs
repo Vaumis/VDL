@@ -2926,7 +2926,10 @@ namespace VaumisDevLauncher
                 d.claudeState.Auth=false;d.RenderUpdate();
                 if(d.claudeOpen.Enabled||!d.codexOpen.Enabled)return false; // unconfirmed sign-in never authorizes launch
                 d.tool.SelectedIndex=1;d.claudeState.Stage="Sign-in unconfirmed";d.RenderUpdate();
-                if(!d.missingClientSetup.Visible||!d.claudeSetupDetails.Visible||d.claudeOpen.Enabled)return false;
+                if(!d.missingClientSetup.Visible||d.claudeOpen.Enabled)return false;
+                d.ShowPage("Connection");d.RenderUpdate();
+                if(!d.claudeSetupDetails.Visible||d.launch.Enabled)return false;
+                d.ShowPage("Home");
                 d.claudeState.Stage="Network checks passed";d.claudeState.Auth=true;d.tool.SelectedIndex=0;d.RenderUpdate();
                 d.ScheduleCodexRecovery("synthetic transient");
                 if(!d.codexRecoveryPending||d.codexRecoveryAttempts!=1||d.codexRefreshDue<=d.codexRefreshClock.ElapsedMilliseconds)return false;
