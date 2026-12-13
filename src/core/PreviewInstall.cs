@@ -6,7 +6,7 @@ namespace VaumisDevLauncher
 {
     internal static class PreviewInstall
     {
-        internal const string ShortcutName="VAUMIS Dev Launcher (Preview).lnk";
+        internal const string ShortcutName="VDL (Preview).lnk";
         internal static string Root {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VAUMIS","DevLauncher","preview-versions");}}
         private static void RejectLink(string path)
         {

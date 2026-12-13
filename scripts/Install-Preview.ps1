@@ -34,7 +34,7 @@ if (Test-Path -LiteralPath $target) {
 Assert-Hash $target
 if ($CreateShortcut) {
     New-Item -ItemType Directory -Force -Path $ShortcutDirectory | Out-Null
-    $link = Join-Path $ShortcutDirectory 'VAUMIS Dev Launcher.lnk'
+    $link = Join-Path $ShortcutDirectory 'VDL.lnk'
     $tempLink = Join-Path $ShortcutDirectory ('VAUMIS-' + [guid]::NewGuid().ToString('N') + '.lnk')
     $shell = New-Object -ComObject WScript.Shell
     try {
@@ -55,7 +55,7 @@ if ($CreateShortcut) {
             $shortcut.TargetPath = $target
             $shortcut.WorkingDirectory = $version
             $shortcut.IconLocation = "$target,0"
-            $shortcut.Description = 'VAUMIS Dev Launcher (unsigned development preview)'
+            $shortcut.Description = 'VDL (unsigned development preview)'
             $shortcut.Save()
         } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shortcut) }
         $saved = $shell.CreateShortcut($tempLink)

@@ -172,11 +172,11 @@ namespace VaumisDevLauncher
             offlineMode=offline;
             queuedCliOverride=scanOverride;queuedDesktopOverride=desktopCheckOverride;
             managedCliPreview=ResolveManagedCliPreview(offline,Environment.GetEnvironmentVariable("VAUMIS_MANAGED_CLI_PREVIEW"),managedPreviewOverride);
-            Text = "VAUMIS Dev Launcher | " + ReleaseUpdate.Current.ToString(3) + " Preview | " + (BuildIdentity.Source=="local-unverified"?"local":BuildIdentity.Source.Substring(0,8));
+            Text = "VDL | " + ReleaseUpdate.Current.ToString(3) + " Preview | " + (BuildIdentity.Source=="local-unverified"?"local":BuildIdentity.Source.Substring(0,8));
             // Load the actual approved mark directly from this assembly, not the shell icon cache.
             using(var stream=typeof(Dashboard).Assembly.GetManifestResourceStream("VAUMIS.Launcher.ico"))
             {
-                if(stream==null)throw new InvalidOperationException("Embedded VAUMIS icon missing.");
+                if(stream==null)throw new InvalidOperationException("Embedded VDL icon missing.");
                 using(var mark=new Icon(stream,48,48))Icon=(Icon)mark.Clone();
             }
             using(var stream=typeof(Dashboard).Assembly.GetManifestResourceStream("VAUMIS.Launcher.ico"))
@@ -195,11 +195,10 @@ namespace VaumisDevLauncher
             Controls.Add(shell);
             var nav=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(14,20,12,12),Tag="sidebar"};
             var brand=new WorkspaceBrand{Name="LauncherSidebarMark",Size=new Size(40,40),Margin=new Padding(5,0,0,8)};
-            var brandRow=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=new Padding(0,0,0,8),Tag="sidebar"};
+            var brandRow=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=new Padding(0,0,0,40),Tag="sidebar"};
             brand.Margin=new Padding(2,0,6,0);brand.Size=new Size(34,34);brandRow.Controls.Add(brand);
-            navTitle.Text="VAUMIS";navTitle.Font=new Font("Segoe UI Semibold",17F);navTitle.AutoSize=true;navTitle.Margin=new Padding(0,5,0,0);
+            navTitle.Text="VDL";navTitle.Font=new Font("Segoe UI Semibold",20F);navTitle.AutoSize=true;navTitle.Margin=new Padding(0,5,0,0);
             brandRow.Controls.Add(navTitle);nav.Controls.Add(brandRow);
-            nav.Controls.Add(new Label{Text="DEV LAUNCHER",AutoSize=true,Margin=new Padding(3,0,3,24),Tag="muted"});
             foreach(string name in new[]{"Home","Connection","Clients","Settings"})
             {
                 string pageName=name;
@@ -319,7 +318,7 @@ namespace VaumisDevLauncher
             log.TextChanged+=delegate{copyReport.Enabled=log.TextLength>0;if(sourceText.ContainsKey(copyReport)&&sourceText[copyReport]!="Copy diagnostic report")copyReport.Text="Copy diagnostic report";};copyReport.Enabled=false;
             var saveReport=new WorkspaceButton{Text="Save diagnostic report"};saveReport.Enabled=false;
             log.TextChanged+=delegate{saveReport.Enabled=log.TextLength>0;};
-            saveReport.Click+=delegate{using(var dialog=new SaveFileDialog{Filter="Text report (*.txt)|*.txt",FileName="VAUMIS-diagnostics.txt",OverwritePrompt=true}){if(dialog.ShowDialog(this)!=DialogResult.OK)return;try{File.WriteAllText(dialog.FileName,log.Text,System.Text.Encoding.UTF8);saveReport.Text="Report saved";}catch(IOException){saveReport.Text="Could not save report";}catch(UnauthorizedAccessException){saveReport.Text="Could not save report";}}};
+            saveReport.Click+=delegate{using(var dialog=new SaveFileDialog{Filter="Text report (*.txt)|*.txt",FileName="VDL-diagnostics.txt",OverwritePrompt=true}){if(dialog.ShowDialog(this)!=DialogResult.OK)return;try{File.WriteAllText(dialog.FileName,log.Text,System.Text.Encoding.UTF8);saveReport.Text="Report saved";}catch(IOException){saveReport.Text="Could not save report";}catch(UnauthorizedAccessException){saveReport.Text="Could not save report";}}};
             AddWide(details,Actions(copyReport,saveReport,homeLink));AddWide(routes,details);AddWide(routes,summaryCard);
 
             var clients=NewPage("Clients","Development clients","Local installation is separate from sign-in and service access.");
@@ -1258,7 +1257,7 @@ namespace VaumisDevLauncher
                 try
                 {
                     PreviewInstall.InstallCurrent(Application.ExecutablePath,digest.Text.Trim().ToLowerInvariant());
-                    MessageBox.Show(this,L("Preview installed. Open VAUMIS Dev Launcher (Preview) from the Start menu."),L("Install preview"));
+                    MessageBox.Show(this,L("Preview installed. Open VDL (Preview) from the Start menu."),L("Install preview"));
                 }
                 catch(Exception){MessageBox.Show(this,L("Installation refused or unavailable. Check the expected checksum and local permissions."),L("Install preview"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
             }
@@ -1283,7 +1282,7 @@ namespace VaumisDevLauncher
                 status.Text="Local inventory completed. No model requests or provider network checks.";
                 using(var dialog=new Form())
                 {
-                    dialog.Text="VAUMIS | "+L("Device readiness");
+                    dialog.Text="VDL | "+L("Device readiness");
                     dialog.StartPosition=FormStartPosition.CenterParent;
                     dialog.Size=new Size(760,520);
                     dialog.MinimumSize=new Size(540,360);
@@ -1375,7 +1374,7 @@ namespace VaumisDevLauncher
             if(packageChannel!=PackageChannel.Standalone||!updates.CanInstall(active!=null||updating||updateCheck!=null,ReleaseUpdate.TrustConfigured))return;
             ReleaseCandidate candidate=updates.Candidate;
             int generation=updateGeneration;
-            if(MessageBox.Show(this,UiLanguage.Format(uiLanguage,"Download and verify version {0}? The current version will be retained.",candidate.Version.ToString(3)),L("VAUMIS update"),MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+            if(MessageBox.Show(this,UiLanguage.Format(uiLanguage,"Download and verify version {0}? The current version will be retained.",candidate.Version.ToString(3)),L("VDL update"),MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
             if(generation!=updateGeneration||!updates.CanInstall(active!=null||updating||updateCheck!=null,ReleaseUpdate.TrustConfigured)||updates.Candidate!=candidate)return;
             Invalidate("Preparing an explicitly approved software update...");
             updating=true;updates.Installing();var own=new CancellationTokenSource();active=own;
@@ -1391,7 +1390,7 @@ namespace VaumisDevLauncher
                     throw new InvalidOperationException("Release changed. Check again.");
                 string path=await Task.Run(delegate{return ReleaseUpdate.DownloadAndStage(candidate,route,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
-                if(MessageBox.Show(this,L("Signature and integrity verified. Activate this update? Existing client sessions will not be stopped."),L("VAUMIS update"),MessageBoxButtons.OKCancel,MessageBoxIcon.Information)==DialogResult.OK)
+                if(MessageBox.Show(this,L("Signature and integrity verified. Activate this update? Existing client sessions will not be stopped."),L("VDL update"),MessageBoxButtons.OKCancel,MessageBoxIcon.Information)==DialogResult.OK)
                 { own.Token.ThrowIfCancellationRequested();UpdateActivation.Activate(candidate,path,own.Token);Close(); }
                 else updates.Reset();
             }
@@ -3093,6 +3092,13 @@ namespace VaumisDevLauncher
                 d.chooseClaude.PerformClick();if(d.tool.Text!="Claude Code CLI"||d.chooseCodex.SelectedClient||!d.chooseClaude.SelectedClient||d.desktopHome.Visible||d.daily.Visible||!d.claudeCheck.Visible)return false;
                 d.chooseCodex.PerformClick();if(d.tool.Text!="Codex CLI"||!d.chooseCodex.SelectedClient||d.chooseClaude.SelectedClient)return false;
                 d.theme.SelectedItem="Light";if(d.theme.Text!="Light")return false;
+                TraceTest("VDL display name remains invariant across languages and themes");
+                foreach(string code in UiLanguage.LanguageCodes())
+                {
+                    d.SetLanguage(code);
+                    if(d.navTitle.Text!="VDL"||!d.Text.StartsWith("VDL | ",StringComparison.Ordinal))return false;
+                }
+                d.SetLanguage("en");
                 TraceTest("Light palette across all pages");
                 if(!SystemInformation.HighContrast)
                 {

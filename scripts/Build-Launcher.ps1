@@ -39,7 +39,7 @@ if ($Headless) {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $window=New-Object System.Windows.Forms.Form
-$window.Text='VAUMIS Launcher Builder'
+$window.Text='VDL Builder'
 $window.StartPosition='CenterScreen'
 $window.Size=New-Object System.Drawing.Size(800,565)
 $window.MinimumSize=New-Object System.Drawing.Size(615,410)
@@ -54,7 +54,7 @@ foreach($row in @(40,34,52)){[void]$layout.RowStyles.Add(([Windows.Forms.RowStyl
 [void]$layout.RowStyles.Add(([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Percent,[single]100)))
 $window.Controls.Add($layout)
 $title=New-Object System.Windows.Forms.Label
-$title.Text='VAUMIS Launcher Builder';$title.Dock='Fill'
+$title.Text='VDL Builder';$title.Dock='Fill'
 $title.Font=New-Object System.Drawing.Font('Segoe UI Semibold',17)
 $layout.Controls.Add($title,0,0)
 $status=New-Object System.Windows.Forms.Label

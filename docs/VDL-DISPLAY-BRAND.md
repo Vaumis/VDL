@@ -1,0 +1,7 @@
+# VDL display brand (2.4.45 candidate)
+
+Owner-approved display name: **VDL** (VAUMIS Dev Launcher). Use VDL consistently in the window title, sidebar next to the approved icon, update and installation dialogs, diagnostics filename, builder and Store display name. The abbreviation is invariant in all 16 UI languages. New shortcuts are VDL or VDL (Preview) depending on installation channel.
+
+Compatibility: preserve the existing executable filename, AssemblyProduct, publisher, package identity, repository, resource identifiers, preferences/install paths, update validation and manifest product identifier. These are technical identities, not UI branding. Existing legacy shortcuts are not deleted or overwritten; a newly installed VDL shortcut can coexist with them. No account, settings or existing version is migrated or removed. The approved vector icon is unchanged.
+
+The 2.4.45 candidate also includes the Claude CLI follow-up from 4bd7a7f. Published 2.4.44 binaries remain unchanged. Full Windows validation and live-device acceptance remain separate gates.

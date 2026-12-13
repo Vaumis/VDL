@@ -39,7 +39,7 @@ try{
  IgnorableNamespaces="uap rescap">
  <Identity Name="$name" Publisher="$pub" Version="$version" ProcessorArchitecture="x64"/>
  <Properties>
-  <DisplayName>VAUMIS Dev Launcher</DisplayName>
+  <DisplayName>VDL</DisplayName>
   <PublisherDisplayName>$display</PublisherDisplayName>
   <Logo>Assets\StoreLogo.png</Logo>
  </Properties>
@@ -49,7 +49,7 @@ try{
  <Resources><Resource Language="en-us"/></Resources>
  <Applications>
   <Application Id="Launcher" Executable="VAUMIS-Dev-Launcher.exe" EntryPoint="Windows.FullTrustApplication">
-   <uap:VisualElements DisplayName="VAUMIS Dev Launcher" Description="Development client connectivity and diagnostics"
+   <uap:VisualElements DisplayName="VDL" Description="Development client connectivity and diagnostics"
     BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
   </Application>
  </Applications>

@@ -1,8 +1,8 @@
 using System.Reflection;
-[assembly: AssemblyTitle("VAUMIS Dev Launcher")]
+[assembly: AssemblyTitle("VDL")]
 [assembly: AssemblyProduct("VAUMIS Dev Launcher")]
 [assembly: AssemblyCompany("VAUMIS")]
 [assembly: AssemblyDescription("AI development connectivity and diagnostics")]
-[assembly: AssemblyVersion("2.4.44.0")]
-[assembly: AssemblyFileVersion("2.4.44.0")]
-[assembly: AssemblyInformationalVersion("2.4.44-preview")]
+[assembly: AssemblyVersion("2.4.45.0")]
+[assembly: AssemblyFileVersion("2.4.45.0")]
+[assembly: AssemblyInformationalVersion("2.4.45-preview")]
