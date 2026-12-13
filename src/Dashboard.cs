@@ -2464,20 +2464,22 @@ namespace VaumisDevLauncher
             using(var graphics=Graphics.FromImage(bitmap))
             {
                 graphics.Clear(Color.Transparent);WorkspaceBrand.DrawMark(graphics,new Rectangle(0,0,size,size));
-                // The sidebar mark has no tile or seams: transparent corners and
-                // center gap, with two solid, distinct strokes at every size.
-                int silver=0,turquoise=0;
+                // Owner-approved arrow: red top, orange left, yellow bottom,
+                // green right; no background tile and no filled center.
+                int red=0,orange=0,yellow=0,green=0;
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
                     Color pixel=bitmap.GetPixel(x,y);
-                    if(pixel.A<(size==16?128:192))continue;
-                    if(x<size/2&&pixel.R>190&&pixel.G>200)silver++;
-                    if(x>=size/2&&pixel.R<160&&pixel.G>180&&pixel.B>180)turquoise++;
+                    if(pixel.A<(size==16?96:160))continue;
+                    if(y<size/3&&pixel.R>200&&pixel.G<115&&pixel.B<110)red++;
+                    if(x<size/3&&pixel.R>200&&pixel.G>=115&&pixel.G<185&&pixel.B<100)orange++;
+                    if(y>size*2/3&&pixel.R>200&&pixel.G>=185&&pixel.B<120)yellow++;
+                    if(x>size*2/3&&pixel.R<110&&pixel.G>155&&pixel.B<160)green++;
                 }
                 int center=(size-1)/2;
                 bool clear=bitmap.GetPixel(0,0).A==0&&bitmap.GetPixel(center,center).A==0&&bitmap.GetPixel(center,0).A==0;
-                TraceTest("Transparent mark "+size+"px: clear="+clear+"; silver="+silver+"; turquoise="+turquoise);
-                if(!clear||silver<2||turquoise<2)return false;
+                TraceTest("Transparent mark "+size+"px: clear="+clear+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
+                if(!clear||red<1||orange<1||yellow<1||green<1)return false;
             }
             TraceTest("Policy fixtures");
             string fixture=Path.Combine(Path.GetTempPath(),"vaumis-install-test-"+Guid.NewGuid().ToString("N"));

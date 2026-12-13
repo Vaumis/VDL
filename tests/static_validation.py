@@ -20,3 +20,26 @@ assert "$readiness.LauncherSelfTest -ne 'Not executed'" in validation_script, "r
 for forbidden in ["ServerCertificateValidationCallback =", "EnvironmentVariableTarget.User", "EnvironmentVariableTarget.Machine", "danger-full-access"]:
     assert forbidden not in source, forbidden
 print("PASS: source inventory and selected forbidden-pattern checks; not a security audit")
+
+# The approved transparent icon and sidebar share the exact source, not a
+# separately redesigned tile. Check colors, direction and alpha in raster output.
+import sys
+sys.path.insert(0,str(root/"scripts"))
+from build_icon import read_source, dib, SIZES
+assert (root/"assets/launcher-icon.svg").read_bytes()==(root/"assets/launcher-symbol.svg").read_bytes()
+shapes=read_source()
+assert shapes==read_source("launcher-symbol.svg")
+for size in (16,32,48,256):
+    raw=dib(size,shapes)
+    def pixel(x,y):
+        i=40+((size-1-y)*size+x)*4
+        b,g,r,a=raw[i:i+4]
+        return r,g,b,a
+    assert pixel(0,0)[3]==pixel(size//2,size//2)[3]==0
+    colors=[pixel(x,y) for y in range(size) for x in range(size)]
+    assert any(r>200 and g<115 and b<110 and a>=96 for r,g,b,a in colors)
+    assert any(r>200 and 115<=g<185 and b<100 and a>=96 for r,g,b,a in colors)
+    assert any(r>200 and g>=185 and b<120 and a>=96 for r,g,b,a in colors)
+    assert any(r<110 and g>155 and b<160 and a>=96 for r,g,b,a in colors)
+assert SIZES==(16,20,24,32,40,48,64,128,256)
+print("PASS: transparent four-color icon raster regression")
