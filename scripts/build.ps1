@@ -73,7 +73,7 @@ try {
     Write-Host 'PASS: candidate executable compiled; full self-test will run once on the hash-verified installed copy.'
     Move-Item -LiteralPath $temp -Destination $exe -Force
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileVersion -ne '2.4.45.0') { throw 'Product version resource mismatch' }
+    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileDescription -ne 'VDL' -or $info.FileVersion -ne '2.4.45.0') { throw 'Product version resource mismatch' }
     Add-Type -AssemblyName System.Drawing
     $embeddedIcon = [Drawing.Icon]::ExtractAssociatedIcon($exe)
     if (!$embeddedIcon) { throw 'Application icon missing' }
