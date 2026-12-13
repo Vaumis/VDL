@@ -154,7 +154,9 @@ def dib(size,shapes):
     pixels=bytearray()
     mask=bytearray()
     stride=((size+31)//32)*4
-    supersample=3
+    # A 2.5-unit hairline is only 0.15625px at 16px. A 3x3 grid
+    # misses it entirely; sample small icons more finely to retain coverage.
+    supersample=8 if size<=48 else 3
     total=supersample**2
     for iy in reversed(range(size)):
         row=bytearray(stride)

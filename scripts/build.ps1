@@ -73,7 +73,7 @@ try {
     Write-Host 'PASS: candidate executable compiled; full self-test will run once on the hash-verified installed copy.'
     Move-Item -LiteralPath $temp -Destination $exe -Force
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileVersion -ne '2.4.43.0') { throw 'Product version resource mismatch' }
+    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileVersion -ne '2.4.44.0') { throw 'Product version resource mismatch' }
     Add-Type -AssemblyName System.Drawing
     $embeddedIcon = [Drawing.Icon]::ExtractAssociatedIcon($exe)
     if (!$embeddedIcon) { throw 'Application icon missing' }
@@ -95,7 +95,7 @@ try {
     "$hash  VAUMIS-Dev-Launcher.exe" | Set-Content -LiteralPath (Join-Path $stage 'SHA256SUMS.txt') -Encoding ascii
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Preview.ps1') -Destination $stage -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Device-Readiness.ps1') -Destination $stage -Force
-    $manifest = [ordered]@{ product='VAUMIS Dev Launcher'; channel='development-preview'; version='2.4.43'; source_commit=$source; executable='VAUMIS-Dev-Launcher.exe'; sha256=$hash; signed=$false }
+    $manifest = [ordered]@{ product='VAUMIS Dev Launcher'; channel='development-preview'; version='2.4.44'; source_commit=$source; executable='VAUMIS-Dev-Launcher.exe'; sha256=$hash; signed=$false }
     $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'BUILD-MANIFEST.json') -Encoding UTF8
     Write-Host "Executable SHA256: $hash"
     & (Join-Path $PSScriptRoot '..\tests\InstallPreview.Tests.ps1') -PackageDirectory $stage
