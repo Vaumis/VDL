@@ -21,7 +21,7 @@ for forbidden in ["ServerCertificateValidationCallback =", "EnvironmentVariableT
     assert forbidden not in source, forbidden
 print("PASS: source inventory and selected forbidden-pattern checks; not a security audit")
 
-# The frameless slate icon and sidebar share the exact source.
+# The frameless blue-charcoal icon and sidebar share the exact source.
 # Check the tile through its edges, transparent corners and all four arrow colors.
 import sys
 sys.path.insert(0,str(root/"scripts"))
@@ -39,7 +39,7 @@ for size in (16,32,48,256):
     # Preserve antialiasing rather than requiring an artificially hard cutout.
     corner_limit=64 if size==16 else 0
     assert all(pixel(x,y)[3]<=corner_limit for x,y in ((0,0),(size-1,0),(0,size-1),(size-1,size-1)))
-    tile=(53,69,75,255)
+    tile=(32,38,46,255)
     assert pixel(size//2,size//2)==tile
     assert pixel(size//2,max(1,size//16))==tile
     # Every straight edge is the tile itself: no outline or padding.
@@ -53,4 +53,4 @@ for size in (16,32,48,256):
     assert any(r>200 and g>=185 and b<120 and a>=96 for r,g,b,a in colors)
     assert any(r<110 and g>155 and b<160 and a>=96 for r,g,b,a in colors)
 assert SIZES==(16,20,24,32,40,48,64,128,256)
-print("PASS: frameless slate four-color icon raster regression")
+print("PASS: frameless blue-charcoal four-color icon raster regression")

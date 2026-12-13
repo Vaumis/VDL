@@ -2477,7 +2477,7 @@ namespace VaumisDevLauncher
             {
                 graphics.Clear(Color.Transparent);WorkspaceBrand.DrawMark(graphics,new Rectangle(0,0,size,size));
                 // Owner-approved arrow: red top, orange left, yellow bottom,
-                // green right, on a frameless matte slate rounded tile.
+                // green right, on a frameless matte blue-charcoal rounded tile.
                 int red=0,orange=0,yellow=0,green=0;
                 for(int y=0;y<size;y++)for(int x=0;x<size;x++)
                 {
@@ -2495,11 +2495,11 @@ namespace VaumisDevLauncher
                 // At 16px the rounded edge can partially cover a corner pixel.
                 int cornerLimit=size==16?64:0;
                 bool clear=bitmap.GetPixel(0,0).A<=cornerLimit&&bitmap.GetPixel(size-1,0).A<=cornerLimit&&bitmap.GetPixel(0,size-1).A<=cornerLimit&&bitmap.GetPixel(size-1,size-1).A<=cornerLimit;
-                int tile=Color.FromArgb(53,69,75).ToArgb();
+                int tile=Color.FromArgb(32,38,46).ToArgb();
                 bool slate=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,Math.Max(1,size/16)).ToArgb()==tile;
                 Color edge=bitmap.GetPixel(center,0);
-                bool frameless=size<128||(edge.A>=160&&edge.R==53&&edge.G==69&&edge.B==75);
-                TraceTest("Frameless slate mark "+size+"px: clear corners="+clear+"; tile="+slate+"; no frame="+frameless+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
+                bool frameless=size<128||(edge.A>=160&&edge.R==32&&edge.G==38&&edge.B==46);
+                TraceTest("Frameless blue-charcoal mark "+size+"px: clear corners="+clear+"; tile="+slate+"; no frame="+frameless+"; red="+red+"; orange="+orange+"; yellow="+yellow+"; green="+green);
                 if(!clear||!slate||!frameless||red<1||orange<1||yellow<1||green<1)return false;
             }
             TraceTest("Policy fixtures");

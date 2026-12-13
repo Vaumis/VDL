@@ -11,3 +11,6 @@ Owner requested removal of the silver outline, a lighter harmonious background a
 
 ## 2.4.47 scope correction
 Owner rejected the global slate theme change. Restore the exact 2.4.45 application/control palette; keep the 2.4.46 frameless slate icon, wordmark, layout and light theme. The icon tile is not a shared application palette token. No provider or update logic changes. Regression tests assert the original charcoal canvas, rail, card and navigation colors independently of the icon tile.
+
+## 2.4.48 icon-only color adjustment
+The owner supplied a solid #191B1E reference and requested a mild blue undertone for the icon background only. Selected #20262E (RGB 32,38,46). Both SVG masters, generator validation and raster assertions agree. No frame, arrow geometry, wordmark, layout, application theme, provider or update logic changes. The exact 2.4.45 charcoal palette regression remains in place.

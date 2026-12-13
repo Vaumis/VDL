@@ -261,9 +261,9 @@ def main():
     out.parent.mkdir(parents=True,exist_ok=True)
     shapes=read_source()
     symbol=read_source("launcher-symbol.svg")
-    tile=("rect",(0,0,256,256,44),(53,69,75))
+    tile=("rect",(0,0,256,256,44),(32,38,46))
     if shapes!=symbol or symbol[0]!=tile or any(s[0] not in ("polyline","circle") for s in symbol[1:]):
-        raise ValueError("The app icon and sidebar must use the same frameless slate four-color vector mark")
+        raise ValueError("The app icon and sidebar must use the same frameless blue-charcoal four-color vector mark")
     if len(sys.argv)>2:
         write_vector_control(Path(sys.argv[2]),symbol)
     entries=[]
