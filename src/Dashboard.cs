@@ -1680,12 +1680,11 @@ namespace VaumisDevLauncher
         }
         private void ApplyTheme(Control control, bool dark)
         {
-            Color bg = dark ? WorkspaceDark.Canvas : Color.FromArgb(245,242,235);
-            Color surface = dark ? WorkspaceDark.Card : Color.FromArgb(234,230,222);
-            Color fg = dark ? WorkspaceDark.Ink : Color.FromArgb(35,37,40);
+            Color bg = dark ? Color.FromArgb(25,27,30) : Color.FromArgb(245,242,235);
+            Color surface = dark ? Color.FromArgb(38,40,44) : Color.FromArgb(234,230,222);
+            Color fg = dark ? Color.FromArgb(228,230,233) : Color.FromArgb(35,37,40);
             if (SystemInformation.HighContrast) { bg = SystemColors.Window; surface = SystemColors.Control; fg = SystemColors.WindowText; }
             control.BackColor = control is WorkspaceBrand ? Color.Transparent : control is TextBoxBase || control is ComboBox || control is Button || Object.Equals(control.Tag, "sidebar") || Object.Equals(control.Tag,"card") ? surface : bg;
-            if(dark&&!SystemInformation.HighContrast&&Object.Equals(control.Tag,"sidebar"))control.BackColor=WorkspaceDark.Rail;
             control.ForeColor = fg;
             if(control is TextBoxBase)((TextBoxBase)control).BorderStyle=control.Parent is WorkspacePathField?BorderStyle.None:SystemInformation.HighContrast?BorderStyle.Fixed3D:BorderStyle.FixedSingle;
             if(control is WorkspacePathField)((WorkspacePathField)control).Dark=dark;
@@ -1695,7 +1694,7 @@ namespace VaumisDevLauncher
             if(control is Label)
             {
                 control.BackColor=Color.Transparent;
-                if(Object.Equals(control.Tag,"wordmark")&&!SystemInformation.HighContrast)control.ForeColor=dark?WorkspaceDark.Wordmark:Color.FromArgb(33,91,75);
+                if(Object.Equals(control.Tag,"wordmark")&&!SystemInformation.HighContrast)control.ForeColor=dark?Color.FromArgb(184,231,209):Color.FromArgb(33,91,75);
                 if(Object.Equals(control.Tag,"muted")&&!SystemInformation.HighContrast)
                     control.ForeColor=dark?Color.FromArgb(159,170,181):Color.FromArgb(89,99,105);
                 if(Object.Equals(control.Tag,"success-text")&&!SystemInformation.HighContrast)control.ForeColor=dark?Color.FromArgb(137,207,166):Color.FromArgb(31,113,67);
@@ -1715,14 +1714,14 @@ namespace VaumisDevLauncher
             {
                 var button = (Button)control;
                 button.FlatStyle = FlatStyle.Flat;
-                button.FlatAppearance.BorderColor = dark && !SystemInformation.HighContrast ? WorkspaceDark.Border : SystemColors.ControlDark;
+                button.FlatAppearance.BorderColor = dark && !SystemInformation.HighContrast ? Color.FromArgb(78,82,88) : SystemColors.ControlDark;
                 button.UseVisualStyleBackColor = false;
                 if(!SystemInformation.HighContrast)
                 {
                     if(Object.Equals(button.Tag,"primary"))
                     {button.BackColor=dark?Color.FromArgb(17,110,116):Color.FromArgb(17,109,117);button.ForeColor=Color.White;button.FlatAppearance.BorderColor=button.BackColor;}
                     if(Object.Equals(button.Tag,"nav")||Object.Equals(button.Tag,"nav-active"))
-                    {button.FlatAppearance.BorderSize=0;button.BackColor=Object.Equals(button.Tag,"nav-active")?(dark?WorkspaceDark.Selected:Color.FromArgb(207,226,222)):(dark&&button.Parent!=null&&Object.Equals(button.Parent.Tag,"sidebar")?WorkspaceDark.Rail:surface);}
+                    {button.FlatAppearance.BorderSize=0;button.BackColor=Object.Equals(button.Tag,"nav-active")?(dark?Color.FromArgb(48,65,69):Color.FromArgb(207,226,222)):surface;}
                 }
             }
             if(control is WorkspaceButton)
@@ -2447,7 +2446,7 @@ namespace VaumisDevLauncher
             foreach(int width in new[]{180,181,320,321})
             foreach(bool dark in new[]{true,false})
             foreach(string mark in new[]{"Clients","Claude"})
-            using(var card=new WorkspaceButton{Width=width,Height=112,Text="Example",Provider="Example",Glyph=mark,Dark=dark,Font=new Font("Segoe UI Semibold",13F),BackColor=dark?WorkspaceDark.Card:Color.FromArgb(234,230,222)})
+            using(var card=new WorkspaceButton{Width=width,Height=112,Text="Example",Provider="Example",Glyph=mark,Dark=dark,Font=new Font("Segoe UI Semibold",13F),BackColor=dark?Color.FromArgb(38,40,44):Color.FromArgb(234,230,222)})
             using(var bitmap=new Bitmap(width,112))
             {
                 card.DrawToBitmap(bitmap,new Rectangle(0,0,width,112));
@@ -2466,7 +2465,7 @@ namespace VaumisDevLauncher
             using(var bitmap=new Bitmap(200,84))
             using(var graphics=Graphics.FromImage(bitmap))
             {
-                Color canvas=dark?WorkspaceDark.Canvas:WorkspaceLight.Canvas,face=dark?WorkspaceDark.Card:WorkspaceLight.Card;
+                Color canvas=dark?Color.FromArgb(25,27,30):WorkspaceLight.Canvas,face=dark?Color.FromArgb(38,40,44):WorkspaceLight.Card;
                 WorkspaceSurface.Paint(graphics,new Rectangle(0,0,200,84),canvas,face,WorkspaceLight.Border,16);
                 if(bitmap.GetPixel(0,0).ToArgb()!=canvas.ToArgb()||bitmap.GetPixel(199,83).ToArgb()!=canvas.ToArgb()||
                     bitmap.GetPixel(100,42).ToArgb()!=face.ToArgb()||bitmap.GetPixel(100,0).ToArgb()==canvas.ToArgb())return false;
@@ -2496,7 +2495,7 @@ namespace VaumisDevLauncher
                 // At 16px the rounded edge can partially cover a corner pixel.
                 int cornerLimit=size==16?64:0;
                 bool clear=bitmap.GetPixel(0,0).A<=cornerLimit&&bitmap.GetPixel(size-1,0).A<=cornerLimit&&bitmap.GetPixel(0,size-1).A<=cornerLimit&&bitmap.GetPixel(size-1,size-1).A<=cornerLimit;
-                int tile=WorkspaceDark.Card.ToArgb();
+                int tile=Color.FromArgb(53,69,75).ToArgb();
                 bool slate=bitmap.GetPixel(center,center).ToArgb()==tile&&bitmap.GetPixel(center,Math.Max(1,size/16)).ToArgb()==tile;
                 Color edge=bitmap.GetPixel(center,0);
                 bool frameless=size<128||(edge.A>=160&&edge.R==53&&edge.G==69&&edge.B==75);
@@ -2685,7 +2684,7 @@ namespace VaumisDevLauncher
                 d.theme.SelectedIndex = 1;
                 if (!SystemInformation.HighContrast && d.BackColor != Color.FromArgb(245,242,235)) return false;
                 d.theme.SelectedIndex = 0;
-                if (!SystemInformation.HighContrast && d.BackColor != WorkspaceDark.Canvas) return false;
+                if (!SystemInformation.HighContrast && d.BackColor != Color.FromArgb(25,27,30)) return false;
                 d.Size = new Size(820,600); d.PerformLayout();
                 d.Stage(4, "Synthetic check");
                 if (d.progress.Value != 4) return false;
@@ -2694,7 +2693,7 @@ namespace VaumisDevLauncher
                 if(d.launch.Enabled||d.desktop.Enabled||d.cancel.Enabled)return false;
                 TraceTest("Slim rounded progress, RTL and LTR");
                 if(!SystemInformation.HighContrast)
-                using(var host=new Panel{BackColor=WorkspaceDark.Canvas})
+                using(var host=new Panel{BackColor=Color.FromArgb(25,27,30)})
                 using(var bar=new WorkspaceProgress{Size=new Size(120,12),BackColor=Color.FromArgb(62,67,74),ForeColor=Color.FromArgb(44,151,157),Maximum=6,Value=3})
                 using(var sample=new Bitmap(120,12))
                 {
@@ -3114,8 +3113,15 @@ namespace VaumisDevLauncher
                 {
                     d.theme.SelectedItem=palette;d.PerformLayout();Application.DoEvents();
                     if(d.navTitle.Left<brandMark.Right||d.navTitle.Right>brandRow.ClientSize.Width||TextRenderer.MeasureText("VDL",d.navTitle.Font).Width>d.navTitle.Width)return false;
-                    if(!SystemInformation.HighContrast&&(d.navTitle.ForeColor!=(palette=="Dark"?WorkspaceDark.Wordmark:Color.FromArgb(33,91,75))||brandRow.BackColor!=(palette=="Dark"?WorkspaceDark.Rail:WorkspaceLight.Rail)))return false;
+                    if(!SystemInformation.HighContrast&&(d.navTitle.ForeColor!=(palette=="Dark"?Color.FromArgb(184,231,209):Color.FromArgb(33,91,75))||brandRow.BackColor!=(palette=="Dark"?Color.FromArgb(38,40,44):WorkspaceLight.Rail)))return false;
                 }
+                TraceTest("Original charcoal palette remains independent of icon tile");
+                d.theme.SelectedItem="Dark";d.ShowPage("Home");Application.DoEvents();
+                if(!SystemInformation.HighContrast)
+                {
+                    if(d.BackColor!=Color.FromArgb(25,27,30)||d.navigation["Home"].Parent.BackColor!=Color.FromArgb(38,40,44)||d.navigation["Home"].BackColor!=Color.FromArgb(48,65,69)||d.navigation["Connection"].BackColor!=Color.FromArgb(38,40,44)||d.openAiActions.BackColor!=Color.FromArgb(38,40,44))throw new InvalidOperationException("Original charcoal palette mismatch.");
+                }
+                d.theme.SelectedItem="Light";
                 TraceTest("Light palette across all pages");
                 if(!SystemInformation.HighContrast)
                 {

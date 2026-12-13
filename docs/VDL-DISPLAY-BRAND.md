@@ -8,3 +8,6 @@ The 2.4.45 candidate also includes the Claude CLI follow-up from 4bd7a7f. Publis
 
 ## 2.4.46 visual refinement
 Owner requested removal of the silver outline, a lighter harmonious background and a more distinctive wordmark. The new slate palette and mint/teal wordmark supersede the previous appearance; technical identities remain unchanged. No provider logic changes.
+
+## 2.4.47 scope correction
+Owner rejected the global slate theme change. Restore the exact 2.4.45 application/control palette; keep the 2.4.46 frameless slate icon, wordmark, layout and light theme. The icon tile is not a shared application palette token. No provider or update logic changes. Regression tests assert the original charcoal canvas, rail, card and navigation colors independently of the icon tile.

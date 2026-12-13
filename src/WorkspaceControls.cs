@@ -5,14 +5,7 @@ using System.Windows.Forms;
 
 namespace VaumisDevLauncher
 {
-    // Shared visual tokens only. No client/network state is owned here.
-    internal static class WorkspaceDark
-    {
-        internal static readonly Color Canvas=Color.FromArgb(40,50,55),Rail=Color.FromArgb(48,59,64),
-            Card=Color.FromArgb(53,69,75),Ink=Color.FromArgb(231,239,238),Wordmark=Color.FromArgb(184,231,209),
-            Selected=Color.FromArgb(57,80,82),Disabled=Color.FromArgb(62,75,80),Border=Color.FromArgb(87,105,110);
-    }
-    // Shared light-only appearance tokens.
+    // Shared light-only appearance tokens. No client/network state is owned here.
     internal static class WorkspaceLight
     {
         internal static readonly Color Canvas=Color.FromArgb(245,242,235),Rail=Color.FromArgb(231,226,216),
@@ -79,7 +72,7 @@ namespace VaumisDevLauncher
             if(SystemInformation.HighContrast&&String.IsNullOrEmpty(Provider)){base.OnPaint(e);return;}
             // A disabled action cannot be invoked, but its last verified result remains visible.
             bool liveStatus=(StatusTone=="busy"||StatusTone=="success"||StatusTone=="warning"||StatusTone=="error")&&!SystemInformation.HighContrast;
-            Color bg=Enabled||liveStatus?BackColor:Dark?WorkspaceDark.Disabled:WorkspaceLight.Disabled;
+            Color bg=Enabled||liveStatus?BackColor:Dark?Color.FromArgb(43,46,50):WorkspaceLight.Disabled;
             if(Enabled&&(hover||pressed))bg=pressed?ControlPaint.Dark(bg,0.15f):Dark?ControlPaint.Light(bg,0.12f):ControlPaint.Dark(bg,0.06f);
             Color fg=Enabled||liveStatus?ForeColor:Dark?Color.FromArgb(157,166,176):Color.FromArgb(108,112,116);
             Color border=Enabled||liveStatus?FlatAppearance.BorderColor:Dark?Color.FromArgb(65,70,76):WorkspaceLight.Border;
@@ -203,7 +196,7 @@ namespace VaumisDevLauncher
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            Color track=SystemInformation.HighContrast?SystemColors.Control:Dark?WorkspaceDark.Canvas:WorkspaceLight.Rail;
+            Color track=SystemInformation.HighContrast?SystemColors.Control:Dark?Color.FromArgb(29,32,36):WorkspaceLight.Rail;
             Color thumb=SystemInformation.HighContrast?SystemColors.Highlight:Dark?Color.FromArgb(122,135,148):Color.FromArgb(118,112,104);
             e.Graphics.Clear(track);
             if(maximum>0)using(var brush=new SolidBrush(thumb))e.Graphics.FillRectangle(brush,Thumb());
