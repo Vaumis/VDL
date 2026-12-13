@@ -153,9 +153,9 @@ internal static class DiagnosticRunnerTests
         ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
         Check(!confirmed,"healthy metadata cannot authorize a failed HTTP report");
         string metadataSplit=structured.Output;
-        foreach(string evidence in new[]{"HTTP 403","TLS handshake failed","certificate untrusted","authentication required","policy restriction","quota exhausted","invalid token"})
+        foreach(string negativeEvidence in new[]{"HTTP 403","TLS handshake failed","certificate untrusted","authentication required","policy restriction","quota exhausted","invalid token"})
         {
-            structured.Output=metadataSplit.Replace("\"certificate\":\"verified\"","\"certificate\":\"verified\",\"error\":\""+evidence+"\"");
+            structured.Output=metadataSplit.Replace("\"certificate\":\"verified\"","\"certificate\":\"verified\",\"error\":\""+negativeEvidence+"\"");
             Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"explicit negative evidence outside HTTP check refused");
         }
         structured.Output=metadataSplit.Replace("\"TLS\":\"enabled\"","\"tlsVerified\":false");
