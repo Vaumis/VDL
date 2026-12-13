@@ -113,7 +113,9 @@ internal static class RouteSessionGuardTests
         now=30000;first=g.Begin();Check(g.TryComplete(first),"scheduled refresh baseline");
         now+=500;bool scheduledRecovery;
         Check(g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&!scheduledRecovery&&g.IsFresh(),"fresh scheduled refresh retains current lease");
-        Check(g.TryCompleteRefresh(captured,started),"fresh scheduled refresh renews");
+        long scheduledCapture=captured,scheduledStart=started;
+        Check(!g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery),"overlapping scheduled refresh refused");
+        Check(g.TryCompleteRefresh(scheduledCapture,scheduledStart),"original scheduled refresh renews after duplicate refusal");
         now+=1000;
         Check(!g.TryCaptureScheduledRefresh(false,out captured,out started,out scheduledRecovery)&&!g.IsFresh(),"expired recovery opt-out locks launch");
         Check(g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&scheduledRecovery&&!g.IsFresh(),"delayed scheduled refresh starts independent recovery");

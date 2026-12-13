@@ -185,7 +185,8 @@ namespace VaumisDevLauncher
         {
             lock(gate)
             {
-                recovering=false;
+                recovering=false;capturedGeneration=generation;startedAt=clock();
+                if(refreshCaptured||pending)return false;
                 if(TryCaptureRefresh(out capturedGeneration,out startedAt))return true;
                 if(!allowExpiredRecovery||!TryBeginExpiredRecovery(out capturedGeneration))return false;
                 recovering=true;startedAt=clock();return true;
