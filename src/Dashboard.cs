@@ -1130,7 +1130,7 @@ namespace VaumisDevLauncher
             SetConnectionButton(desktopDetailsCheck,desktopNetworkBusy?"busy":desktopTone,desktopCaption,"Codex Desktop",CheckTarget.CodexDesktop);
             SetConnectionButton((WorkspaceButton)scan,cliTone,codexSelected?codexCaption:claudeCaption,codexSelected?"Codex CLI":"Claude Code CLI",SelectedCheck);
             SetToolState(desktopStateText,desktopNetworkBusy?"busy":desktopTone,desktopRegistration!=null||desktopTone=="error"||desktopEvidence=="Cancelled"?desktopEvidence:null);
-            SetToolState(codexStateText,((WorkspaceButton)daily).StatusTone,((WorkspaceButton)daily).StatusTone=="error"?codexState.Status:codexState.Route!=null&&codexState.Guard.IsFresh()?codexState.Auth?(codexState.Doctor?"Network checks passed":"WebSocket or HTTP not confirmed."):"Local sign-in not confirmed":null);
+            SetToolState(codexStateText,((WorkspaceButton)daily).StatusTone,((WorkspaceButton)daily).StatusTone=="error"||(((WorkspaceButton)daily).StatusTone=="warning"&&codexState.Stage=="Connection not verified"&&codexState.Route!=null)?codexState.Status:codexState.Route!=null&&codexState.Guard.IsFresh()?codexState.Auth?(codexState.Doctor?"Network checks passed":"WebSocket or HTTP not confirmed."):"Local sign-in not confirmed":null);
             SetToolState(claudeStateText,claudeCheck.StatusTone,claudeState.InstallerResult!=null||claudeCheck.StatusTone=="error"||claudeState.WebsiteWarning||claudeState.Stage=="Sign-in unconfirmed"?claudeState.Status:claudeState.Route!=null&&claudeState.Guard.IsFresh()?claudeState.Auth?"HTTPS and local sign-in verified; model not tested.":"Local sign-in not confirmed":null);
             var connectionButton=(WorkspaceButton)navigation["Connection"];
             connectionButton.StatusTone=connectionTone;
@@ -3228,7 +3228,7 @@ namespace VaumisDevLauncher
         }
         // Network readiness and broker/process observations are independent.
         // Independent CLI monitor. Never starts an interactive client or sends a model prompt.
-        private void ScheduleCodexRefresh(){codexRecoveryPending=false;codexRecoveryAttempts=0;codexRefreshDue=codexRefreshClock.ElapsedMilliseconds+30000;}
+        private void ScheduleCodexRefresh(){codexRecoveryPending=false;codexRecoveryAttempts=0;codexRefreshDue=codexRefreshClock.ElapsedMilliseconds+RouteSessionGuard.CodexRefreshIntervalMilliseconds;}
         private void StopCodexRefresh()
         {
             codexRecoveryPending=false;codexRecoveryAttempts=0;codexRefreshDue=Int64.MaxValue;
@@ -3498,7 +3498,7 @@ namespace VaumisDevLauncher
         {
             desktopVerifiedRoute=route;desktopTone="success";desktopEvidence="Network checks passed";
             desktopRecoveryPending=false;desktopRecoveryAttempts=0;
-            desktopRefreshDue=desktopRefreshClock.ElapsedMilliseconds+60000;
+            desktopRefreshDue=desktopRefreshClock.ElapsedMilliseconds+RouteSessionGuard.DesktopRefreshIntervalMilliseconds;
         }
         private void RecordDesktopLaunchObservation(uint processId,string observation)
         {
@@ -3538,6 +3538,10 @@ namespace VaumisDevLauncher
             desktopTone="warning";desktopEvidence="Connection not verified";
             Write("[desktop] Readiness unconfirmed; same-route recheck "+attempt+"/"+RouteSessionGuard.MaxAutomaticRecoveryAttempts+" scheduled. No app restart or termination.");
         }
+        private bool CanRecoverExpiredDesktop()
+        {
+            return managedCliPreview&&!offlineMode&&!closing&&!codexDesktopMonitoringStopped&&desktopRefreshDue!=Int64.MaxValue&&desktopVerifiedRoute!=null&&DesktopActivation.IsSupportedId(desktopRegistration)&&Interlocked.CompareExchange(ref networkNotificationPending,0,0)==0&&desktopGuard.HasNaturallyExpiredAuthorization();
+        }
         private void MaintainDesktopReadiness()
         {
             if(desktopRecoveryPending)
@@ -3548,7 +3552,14 @@ namespace VaumisDevLauncher
             if(desktopVerifiedRoute==null)return;
             if(!desktopGuard.IsFresh())
             {
-                if(desktopRefresh==null&&desktopRecoveryAttempts<RouteSessionGuard.MaxAutomaticRecoveryAttempts)
+                if(desktopRefresh==null&&CanRecoverExpiredDesktop())
+                {
+                    // The queue may have occupied the entire lease. Do not
+                    // discard the known route just because the timer ran late.
+                    if(desktopTone!="warning"){desktopTone="warning";desktopEvidence="Connection not verified";RenderUpdate();}
+                    if(desktopRefreshClock.ElapsedMilliseconds>=desktopRefreshDue&&DesktopCanCheck())RefreshDesktopReadiness();
+                }
+                else if(desktopRefresh==null&&desktopRecoveryAttempts<RouteSessionGuard.MaxAutomaticRecoveryAttempts)
                 {LoseDesktopReadiness("Desktop verification expired. Recheck.","neutral");RenderUpdate();}
                 else if(desktopRefresh!=null&&desktopTone=="success")
                 {desktopTone="neutral";desktopEvidence="Desktop verification expired. Recheck.";RenderUpdate();}
@@ -3560,14 +3571,23 @@ namespace VaumisDevLauncher
         private async void RefreshDesktopReadiness()
         {
             bool recovering=desktopRecoveryPending;
-            if(desktopRefresh!=null||desktopVerifiedRoute==null||(!recovering&&!desktopGuard.IsFresh())||!DesktopCanCheck())return;
+            if(desktopRefresh!=null||desktopVerifiedRoute==null||!DesktopCanCheck()||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
             long lease=0,startedAt=0,recoveryGeneration=0;
             if(recovering)
             {
                 if(Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
                 recoveryGeneration=desktopGuard.Begin();lease=recoveryGeneration;desktopRecoveryPending=false;
             }
-            else if(!desktopGuard.TryCaptureRefresh(out lease,out startedAt))return;
+            else
+            {
+                if(!desktopGuard.TryCaptureScheduledRefresh(CanRecoverExpiredDesktop(),out lease,out startedAt,out recovering))return;
+                if(recovering)
+                {
+                    recoveryGeneration=lease;
+                    desktopTone="warning";desktopEvidence="Connection not verified";RenderUpdate();
+                    Write("[desktop] Readiness lease expired while waiting; full same-route verification required. Existing app remains untouched.");
+                }
+            }
             RouteProfile prior=desktopVerifiedRoute;string expectedId=desktopRegistration;
             var own=new CancellationTokenSource();desktopRefresh=own;
             bool renewed=false,transient=false;string failure="Check failed — see diagnostics";
