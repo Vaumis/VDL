@@ -8,6 +8,10 @@ namespace VaumisDevLauncher
     internal sealed class RouteSessionGuard
     {
         internal const int MaxAutomaticRecoveryAttempts=5;
+        // Keep the two-minute launch lease unchanged. Reduce routine Codex CLI
+        // probe frequency without treating a stale lease as authorization.
+        internal const int CodexRefreshIntervalMilliseconds=60000;
+        internal const int DesktopRefreshIntervalMilliseconds=60000;
         // Conservative backoff: no tight retry loop and no model requests.
         internal static int RecoveryDelayMilliseconds(int attempt)
         {
@@ -172,6 +176,20 @@ namespace VaumisDevLauncher
                 if(!HasNaturallyExpiredAuthorization())return false;
                 scanGeneration=Begin();
                 return true;
+            }
+        }
+
+        // Scheduled observers may recover from natural expiry, not an explicit
+        // invalidation. The new generation remains locked until a full check passes.
+        internal bool TryCaptureScheduledRefresh(bool allowExpiredRecovery,out long capturedGeneration,out long startedAt,out bool recovering)
+        {
+            lock(gate)
+            {
+                recovering=false;capturedGeneration=generation;startedAt=clock();
+                if(refreshCaptured||pending)return false;
+                if(TryCaptureRefresh(out capturedGeneration,out startedAt))return true;
+                if(!allowExpiredRecovery||!TryBeginExpiredRecovery(out capturedGeneration))return false;
+                recovering=true;startedAt=clock();return true;
             }
         }
 

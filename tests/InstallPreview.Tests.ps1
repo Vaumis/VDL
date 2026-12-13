@@ -19,11 +19,12 @@ try {
     $target = & $installer -ExpectedSha256 $hash -PackageDirectory $PackageDirectory -InstallRoot $installRoot -CreateShortcut -ShortcutDirectory $links
     Check (Test-Path -LiteralPath $target -PathType Leaf) 'per-user executable installed'
     Check ((Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant() -eq $hash) 'installed content matches'
-    $link = Join-Path $links 'VAUMIS Dev Launcher.lnk'
+    $link = Join-Path $links 'VDL.lnk'
     $shell = New-Object -ComObject WScript.Shell
     try {
         $actual = $shell.CreateShortcut($link)
         Check ($actual.TargetPath -eq $target) 'shortcut points to verified path'
+        Check ($actual.Description -eq 'VDL (unsigned development preview)') 'shortcut uses VDL display name'
         $icon = $actual.IconLocation
         $comma = $icon.LastIndexOf(',')
         Check ($comma -gt 0 -and $icon.Substring(0,$comma).Trim().Trim('"') -eq $target -and $icon.Substring($comma+1).Trim() -eq '0') 'shortcut uses embedded launcher icon'

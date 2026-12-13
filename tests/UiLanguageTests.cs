@@ -20,6 +20,11 @@ internal static class UiLanguageTests
         foreach(string code in codes)
         {
             if(UiLanguage.CodeAt(UiLanguage.Index(code))!=code||!UiLanguage.Supported(code))return 12;count++;
+            foreach(string brandKey in new[]{"VDL update","Preview installed. Open VDL (Preview) from the Start menu."})
+            {
+                string branded=UiLanguage.Translate(code,brandKey);
+                if(!UiLanguage.HasTranslation(code,brandKey)||!branded.Contains("VDL")||branded.Contains("VAUMIS"))return 28;count++;
+            }
             if(UiLanguage.IsRtl(code)!=(code=="fa"||code=="ar"||code=="he"))return 13;count++;
             if(String.IsNullOrWhiteSpace(UiLanguage.Translate(code,"Settings"))||String.IsNullOrWhiteSpace(UiLanguage.Translate(code,"Update")))return 14;count++;
             if(!UiLanguage.Format(code,"Installed version {0}","2.4.7").Contains("2.4.7"))return 15;count++;

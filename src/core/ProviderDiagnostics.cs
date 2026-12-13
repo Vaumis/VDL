@@ -135,6 +135,67 @@ namespace VaumisDevLauncher
         {
             return CodexTransientRetryEligible(result)||CodexWebSocketWarningRetryEligible(result);
         }
+        // Background only: a previously verified route may be observed again after
+        // an isolated, unclassified HTTP failure with a healthy WebSocket. This
+        // is uncertainty, not proof of a transient fault or a live model session.
+        // Do not use this to authorize launch or retry initial access checks.
+        internal static bool CodexBackgroundSplitRecheckEligible(ProbeResult result)
+        {
+            return CodexBackgroundSplitDecision(result)=="eligible isolated HTTP failure";
+        }
+        // Fixed diagnostic categories only. Never export raw Doctor details.
+        internal static string CodexBackgroundSplitDecision(ProbeResult result)
+        {
+            if(result==null||result.TimedOut||!result.OutputComplete||(result.ExitCode!=0&&result.ExitCode!=1))return "incomplete or unexpected diagnostic result";
+            string text=(result.StandardOutput??result.Output??"").Trim();
+            if(text.Length==0||text.Length>24000)return "missing or oversized diagnostic report";
+            try
+            {
+                var root=new JavaScriptSerializer{MaxJsonLength=24000,RecursionLimit=24}.DeserializeObject(text) as Dictionary<string,object>;
+                object schema,overall,raw;
+                if(root==null||!root.TryGetValue("schemaVersion",out schema)||!Object.Equals(schema,1)||!root.TryGetValue("overallStatus",out overall)||!Object.Equals(overall,"fail")||!root.TryGetValue("checks",out raw))return "unsupported or inconsistent diagnostic report";
+                var checks=raw as Dictionary<string,object>;
+                if(checks==null||CheckStatus(checks,"network.provider_reachability")!="fail"||CheckStatus(checks,"network.websocket_reachability")!="ok")return "not an isolated HTTP/WebSocket split";
+                foreach(string key in checks.Keys)
+                {
+                    if(key=="network.provider_reachability")continue;
+                    if(CheckStatus(checks,key)!="ok")return "additional diagnostic check not healthy";
+                }
+                if(CodexFailureEvidence(result)!="Provider HTTP failed while WebSocket succeeded; detailed cause not classified. Inspect official Doctor locally.")return "classified HTTP failure";
+                // A healthy check may describe TLS, authentication, certificate,
+                // policy or quota metadata. Their mere presence is not a denial.
+                // Explicit negative evidence anywhere still blocks observation.
+                if(HasExplicitSecurityEvidence(root))
+                    return "explicit access or security evidence";
+                return "eligible isolated HTTP failure";
+            }
+            catch(ArgumentException){return "unrecognized diagnostic report";}
+            catch(InvalidOperationException){return "unrecognized diagnostic report";}
+        }
+        private static bool HasExplicitSecurityEvidence(object value)
+        {
+            var map=value as Dictionary<string,object>;
+            if(map!=null)
+            {
+                foreach(var pair in map)
+                {
+                    if(Object.Equals(pair.Value,false)&&Regex.IsMatch(pair.Key,@"(?i)^(tlsVerified|certificateValid|authenticated|authorized|policyAllowed)$"))return true;
+                    if(HasExplicitSecurityEvidence(pair.Key)||HasExplicitSecurityEvidence(pair.Value))return true;
+                }
+                return false;
+            }
+            var array=value as System.Collections.IList;
+            if(array!=null)
+            {
+                foreach(object item in array)if(HasExplicitSecurityEvidence(item))return true;
+                return false;
+            }
+            if(value is int||value is long)
+                return Regex.IsMatch(Convert.ToString(value,System.Globalization.CultureInfo.InvariantCulture),@"^(401|403|407|429|451)$");
+            string evidence=value as string;
+            // Match within one field, never across unrelated JSON keys/values.
+            return evidence!=null&&Regex.IsMatch(evidence,@"(?i)\b(401|403|407|429|451)\b|unauthori[sz]ed|forbidden|denied|blocked|restricted|restriction|not permitted|not allowed|access.control|invalid token|expired token|rate.limit|quota.{0,32}(exceed|exhaust|reject|fail)|(?:certificate|TLS|SSL|authenticat|policy|proxy|token).{0,48}(?:reject|invalid|expired|untrusted|unknown issuer|failed|failure|error|required|not verified|not configured)|(?:reject|invalid|expired|untrusted|failed|failure|error).{0,32}(?:certificate|TLS|SSL|authenticat|policy|token)");
+        }
         // A successful HTTP probe with a WebSocket-only warning can be rechecked once.
         // Never retry on access/auth denial, TLS rejection, unknown schemas, or failed checks.
         internal static bool CodexWebSocketWarningRetryEligible(ProbeResult result)

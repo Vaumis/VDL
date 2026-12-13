@@ -9,7 +9,8 @@ namespace VaumisDevLauncher
 {
     internal static class UpdateActivation
     {
-        internal const string ShortcutName = "VAUMIS Dev Launcher.lnk";
+        internal const string ShortcutName = "VDL.lnk";
+        internal const string PreviewShortcutName = "VDL (Preview).lnk";
         private static bool Equal(string a,string b)
         {
             return String.Equals(Path.GetFullPath(a),Path.GetFullPath(b),StringComparison.OrdinalIgnoreCase);
@@ -73,7 +74,7 @@ namespace VaumisDevLauncher
                 Invoke(shortcut,"TargetPath",BindingFlags.SetProperty,target);
                 Invoke(shortcut,"WorkingDirectory",BindingFlags.SetProperty,Path.GetDirectoryName(target));
                 Invoke(shortcut,"IconLocation",BindingFlags.SetProperty,target+",0");
-                Invoke(shortcut,"Description",BindingFlags.SetProperty,"VAUMIS Dev Launcher");
+                Invoke(shortcut,"Description",BindingFlags.SetProperty,"VDL");
                 Invoke(shortcut,"Save",BindingFlags.InvokeMethod);
             }
             finally
@@ -86,7 +87,7 @@ namespace VaumisDevLauncher
         // Do not touch unrelated shortcut targets; preserve the previous executable.
         internal static void SwitchAndStart(string root,string programs,string current,string target,Action start,string shortcutName=ShortcutName)
         {
-            if(shortcutName!=ShortcutName&&shortcutName!="VAUMIS Dev Launcher (Preview).lnk")throw new ArgumentException("Unexpected shortcut name.");
+            if(shortcutName!=ShortcutName&&shortcutName!=PreviewShortcutName)throw new ArgumentException("Unexpected shortcut name.");
             if(start==null||!IsManagedTarget(root,target)||!File.Exists(target))
                 throw new InvalidOperationException("Invalid staged update location.");
             Directory.CreateDirectory(programs);

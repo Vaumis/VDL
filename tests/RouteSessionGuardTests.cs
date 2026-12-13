@@ -107,6 +107,28 @@ internal static class RouteSessionGuardTests
         Check(RouteSessionGuard.RecoveryDelayMilliseconds(3)==120000,"third transient retry waits 120 seconds");
         Check(RouteSessionGuard.RecoveryDelayMilliseconds(4)==300000&&RouteSessionGuard.RecoveryDelayMilliseconds(50)==300000,"retry backoff caps at five minutes");
         Check(RouteSessionGuard.MaxAutomaticRecoveryAttempts==5,"automatic recovery attempts are bounded");
+        // A serialized worker can delay a Desktop timer beyond the lease.
+        // Scheduled recovery must never silently grant launch or revive an
+        // explicitly invalidated route.
+        now=30000;first=g.Begin();Check(g.TryComplete(first),"scheduled refresh baseline");
+        now+=500;bool scheduledRecovery;
+        Check(g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&!scheduledRecovery&&g.IsFresh(),"fresh scheduled refresh retains current lease");
+        long scheduledCapture=captured,scheduledStart=started;
+        Check(!g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery),"overlapping scheduled refresh refused");
+        Check(g.TryCompleteRefresh(scheduledCapture,scheduledStart),"original scheduled refresh renews after duplicate refusal");
+        now+=1000;
+        Check(!g.TryCaptureScheduledRefresh(false,out captured,out started,out scheduledRecovery)&&!g.IsFresh(),"expired recovery opt-out locks launch");
+        Check(g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&scheduledRecovery&&!g.IsFresh(),"delayed scheduled refresh starts independent recovery");
+        long scheduledGeneration=captured;
+        Check(!g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery),"pending scheduled recovery cannot overlap");
+        Check(g.TryComplete(scheduledGeneration)&&g.IsFresh(),"full scheduled recovery restores launch");
+        now+=1000;Check(g.HasNaturallyExpiredAuthorization(),"second scheduled expiry");
+        g.Invalidate();
+        Check(!g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&!g.IsFresh(),"explicit stop cannot be revived by scheduled refresh");
+        first=g.Begin();Check(g.TryComplete(first),"network invalidation fixture");
+        now+=1000;Check(g.TryCaptureScheduledRefresh(true,out captured,out started,out scheduledRecovery)&&scheduledRecovery,"scheduled recovery before network change");
+        g.Invalidate();Check(!g.TryComplete(captured)&&!g.IsFresh(),"network change wins over late scheduled result");
+        Check(RouteSessionGuard.CodexRefreshIntervalMilliseconds==60000&&RouteSessionGuard.DesktopRefreshIntervalMilliseconds==60000,"routine Codex checks use one minute interval");
         bool threw = false;
         try { new RouteSessionGuard(0); } catch (ArgumentOutOfRangeException) { threw = true; }
         Check(threw, "invalid age rejected");

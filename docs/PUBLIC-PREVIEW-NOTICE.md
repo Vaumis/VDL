@@ -1,0 +1,5 @@
+# Public unsigned preview notice and Claude sign-in guidance
+
+The legacy update channel pointed to a short-lived Actions artifact and had expired at version 2.4.12. It was refreshed on the channel branch using the exact successful 2.4.49 Windows build and its EXE hash. The new client reads a separate public preview manifest and derives a versioned GitHub Releases page from a strictly validated version; no arbitrary URL or automatic execution is accepted. The public manifest SHA-256 identifies the downloadable ZIP, not the executable. Legacy parsing remains covered for compatibility. A signed stable channel is unchanged. The public notice expires independently of the release asset; refresh it only after verifying the exact published release, source tag, build and asset digest. Do not point either channel at an unvalidated build.
+
+The existing Official setup action is visible for unconfirmed Claude CLI sign-in. It opens official documentation only; Open remains disabled and no account credentials, route, or provider settings are changed. Explicit 403 is still a blocked access result. No new live provider evidence is claimed.
