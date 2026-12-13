@@ -1,0 +1,106 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace VaumisDevLauncher
+{
+    internal sealed class LauncherPreferences
+    {
+        internal readonly string Tool, Mode, Proxy, Project, Theme, Language;
+        internal readonly bool AutoUpdates;
+        private const int MaxBytes = 16384;
+        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+        internal LauncherPreferences(string tool, string mode, string proxy, string project, string theme, string language="en", bool autoUpdates=true)
+        {
+            if(!UiLanguage.Supported(language))throw new ArgumentException("Invalid language.");
+            Language=language;AutoUpdates=autoUpdates;
+            if (tool != "Codex CLI" && tool != "Claude Code") throw new ArgumentException("Invalid tool.");
+            if (mode != "System" && mode != "Manual" && mode != "Direct") throw new ArgumentException("Invalid route mode.");
+            if (theme != "Dark" && theme != "Light") throw new ArgumentException("Invalid theme.");
+            if (project == null || project.Length > 2048 || project.IndexOfAny(new[] {'\0','\r','\n'}) >= 0)
+                throw new ArgumentException("Invalid project path.");
+            Tool = tool; Mode = mode; Theme = theme; Project = project;
+            // Do not retain unused proxy values, userinfo, query strings, or arbitrary CLI settings.
+            Proxy = mode == "Manual" ? RouteProfile.ParseProxy(proxy).AbsoluteUri : "";
+            if (Proxy.Length > 512) throw new ArgumentException("Proxy address too long.");
+        }
+        private static string Encode(string value) { return Convert.ToBase64String(Utf8.GetBytes(value)); }
+        private static string Decode(string value) { return Utf8.GetString(Convert.FromBase64String(value)); }
+        internal string Serialize()
+        {
+            return String.Join("\n", new[] {"VAUMIS-PREFERENCES-2", Encode(Tool), Encode(Mode), Encode(Proxy), Encode(Project), Encode(Theme), Encode(Language), AutoUpdates?"1":"0"});
+        }
+        internal static LauncherPreferences Parse(string text)
+        {
+            if (text == null || text.Length > MaxBytes) throw new FormatException("Invalid preferences size.");
+            string[] lines = text.Split('\n');
+            if(lines.Length==6&&lines[0]=="VAUMIS-PREFERENCES-1")
+                return new LauncherPreferences(Decode(lines[1]),Decode(lines[2]),Decode(lines[3]),Decode(lines[4]),Decode(lines[5]));
+            if(lines.Length!=8||lines[0]!="VAUMIS-PREFERENCES-2"||(lines[7]!="1"&&lines[7]!="0"))throw new FormatException("Unsupported preferences format.");
+            return new LauncherPreferences(Decode(lines[1]),Decode(lines[2]),Decode(lines[3]),Decode(lines[4]),Decode(lines[5]),Decode(lines[6]),lines[7]=="1");
+        }
+        internal static string DefaultPath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VAUMIS", "DevLauncher", "preferences.v1");
+        }
+        internal static LauncherPreferences Load(string file)
+        {
+            if (!File.Exists(file)) return null;
+            // Bound actual reads, not only the initial reported size.
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (stream.Length > MaxBytes) throw new FormatException("Preferences too large.");
+                byte[] bytes = new byte[MaxBytes+1];
+                int n = 0, count;
+                while (n < bytes.Length && (count = stream.Read(bytes, n, bytes.Length-n)) != 0) n += count;
+                if (n > MaxBytes) throw new FormatException("Preferences too large.");
+                return Parse(Utf8.GetString(bytes, 0, n));
+            }
+        }
+        internal void Save(string file)
+        {
+            string target = Path.GetFullPath(file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            string temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                byte[] bytes = Utf8.GetBytes(Serialize());
+                if (bytes.Length > MaxBytes) throw new FormatException("Preferences too large.");
+                using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
+                if (File.Exists(target)) File.Replace(temp, target, null);
+                else File.Move(temp, target);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+        internal static void Forget(string file) { File.Delete(file); }
+    }
+
+    internal sealed class AppearancePreferences
+    {
+        internal readonly string Theme,Language;
+        internal readonly bool AutoUpdates;
+        internal AppearancePreferences(string theme,string language,bool autoUpdates)
+        {
+            if(theme!="Dark"&&theme!="Light")throw new ArgumentException("Invalid theme.");
+            if(!UiLanguage.Supported(language))throw new ArgumentException("Invalid language.");
+            Theme=theme;Language=language;AutoUpdates=autoUpdates;
+        }
+        internal static string DefaultPath(){return Path.Combine(Path.GetDirectoryName(LauncherPreferences.DefaultPath()),"appearance.v1");}
+        // Reuse bounded, atomic persistence without saving any actual network/project fields.
+        internal void Save(string path){new LauncherPreferences("Codex CLI","Direct","","",Theme,Language,AutoUpdates).Save(path);}
+        internal static AppearancePreferences Load(string path)
+        {
+            var p=LauncherPreferences.Load(path);return p==null?null:new AppearancePreferences(p.Theme,p.Language,p.AutoUpdates);
+        }
+    }
+
+    internal static class DailyLaunchPolicy
+    {
+        internal static bool CanLaunchAfterCheck(string tool, bool fresh, bool authConfirmed, bool codexNetworkConfirmed)
+        {
+            // Claude lacks a matching offline end-to-end network check.
+            return fresh && authConfirmed && (tool == "claude" || (tool == "codex" && codexNetworkConfirmed));
+        }
+    }
+}

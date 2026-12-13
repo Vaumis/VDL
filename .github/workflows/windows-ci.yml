@@ -3,9 +3,11 @@ on:
   push:
     paths:
       - 'src/**'
+      - 'assets/**'
       - 'scripts/**'
       - 'tests/**'
       - 'Build-Once.cmd'
+      - '.github/workflows/windows-ci.yml'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -20,9 +22,27 @@ jobs:
           persist-credentials: false
       - name: Static validation
         run: python tests/static_validation.py
-      - name: Compile and run executable parser tests
+      - name: Compile, run offline tests and verify preview installation
         shell: powershell
         run: ./scripts/build.ps1
+      - name: Verify local readiness report without provider traffic
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe -Algorithm SHA256).Hash
+          $report = ./dist/Device-Readiness.ps1 -ExpectedSha256 $hash -RunSelfTest | ConvertFrom-Json
+          if ($report.LauncherSelfTest -ne 'Passed' -or $report.LiveServiceTests -ne 'Not executed by this script') { throw 'Readiness report failed' }
+          Write-Host 'PASS: sanitized device readiness and offline self-test'
+      - name: Build unsigned MSIX packaging proof with synthetic identity
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe -Algorithm SHA256).Hash
+          ./scripts/Build-StorePackage.ps1 -IdentityName 'VAUMIS.TestPackage' -Publisher 'CN=VAUMIS Packaging Test' -PublisherDisplayName 'VAUMIS Packaging Test' -ExpectedSha256 $hash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-msix-packaging-proof-not-for-installation
+          path: store-preview/*.msix
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-development-build

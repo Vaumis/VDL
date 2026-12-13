@@ -1,0 +1,325 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+namespace VaumisDevLauncher
+{
+    internal static class UiLanguage
+    {
+        private static readonly string[] Codes=new[]{"en","fa","de","fr","es","he","ru","zh-Hans","zh-Hant","ja","ko","ar","pt","tr","hi","it"};
+        private static readonly string[] Names=new[]{"English","فارسی","Deutsch","Français","Español","עברית","Русский","简体中文","繁體中文","日本語","한국어","العربية","Português","Türkçe","हिन्दी","Italiano"};
+        internal static string[] LanguageCodes(){return (string[])Codes.Clone();}
+        internal static string[] LanguageNames(){return (string[])Names.Clone();}
+        internal static int Index(string code){int i=Array.IndexOf(Codes,code);return i<0?0:i;}
+        internal static string CodeAt(int index){return index>=0&&index<Codes.Length?Codes[index]:"en";}
+        internal static bool Supported(string code){return Array.IndexOf(Codes,code)>=0;}
+        internal static bool IsRtl(string code){return code=="fa"||code=="he"||code=="ar";}
+        private static readonly Dictionary<string,string[]> International=new Dictionary<string,string[]>(StringComparer.Ordinal)
+        {
+            {"Save appearance",new[]{"Enregistrer l’apparence","Guardar apariencia","שמירת מראה","Сохранить оформление","保存外观","儲存外觀","外観を保存","모양 저장","حفظ المظهر","Salvar aparência","Görünümü kaydet","दिखावट सहेजें","Salva aspetto"}},
+            {"Update available",new[]{"Mise à jour disponible","Actualización disponible","עדכון זמין","Доступно обновление","有新版本","有新版本","更新あり","업데이트 있음","يتوفر تحديث","Atualização disponível","Güncelleme mevcut","अपडेट उपलब्ध","Aggiornamento disponibile"}},
+            {"Build verification",new[]{"Vérification du build","Verificación de compilación","אימות בנייה","Проверка сборки","构建验证","建置驗證","ビルド検証","빌드 검증","التحقق من البناء","Verificação da compilação","Derleme doğrulaması","बिल्ड सत्यापन","Verifica build"}},
+            {"Download preview",new[]{"Télécharger l’aperçu","Descargar versión preliminar","הורדת תצוגה מקדימה","Скачать предварительную версию","下载预览版","下載預覽版","プレビュー版をダウンロード","미리보기 다운로드","تنزيل النسخة التجريبية","Baixar prévia","Önizlemeyi indir","पूर्वावलोकन डाउनलोड करें","Scarica anteprima"}},
+            {"No newer preview found.",new[]{"Aucun aperçu plus récent trouvé.","No se encontró una versión preliminar más reciente.","לא נמצאה גרסת תצוגה מקדימה חדשה יותר.","Более новая предварительная версия не найдена.","未发现更新的预览版。","未找到更新的預覽版。","新しいプレビュー版はありません。","더 최신의 미리보기 버전이 없습니다.","لم يُعثر على نسخة تجريبية أحدث.","Nenhuma prévia mais recente encontrada.","Daha yeni önizleme bulunamadı.","नया पूर्वावलोकन नहीं मिला।","Nessuna anteprima più recente trovata."}},
+            {"Unsigned preview: manual download only. Automatic installation is disabled.",new[]{"Aperçu non signé : téléchargement manuel uniquement. Installation automatique désactivée.","Versión sin firma: solo descarga manual. Instalación automática desactivada.","תצוגה מקדימה לא חתומה: הורדה ידנית בלבד. התקנה אוטומטית מושבתת.","Неподписанная версия: только ручная загрузка. Автоустановка отключена.","未签名预览版：仅手动下载，自动安装已禁用。","未簽章預覽版：僅手動下載，自動安裝已停用。","署名なしプレビュー版：手動ダウンロードのみ。自動インストール無効。","서명 없는 미리보기: 수동 다운로드만 가능. 자동 설치 비활성화.","نسخة تجريبية غير موقعة: تنزيل يدوي فقط. التثبيت التلقائي معطل.","Prévia sem assinatura: apenas download manual. Instalação automática desativada.","İmzasız önizleme: yalnızca elle indirme. Otomatik kurulum devre dışı.","अहस्ताक्षरित पूर्वावलोकन: केवल मैन्युअल डाउनलोड। स्वतः इंस्टॉलेशन बंद है।","Anteprima non firmata: solo download manuale. Installazione automatica disattivata."}},
+            {"Unsigned preview available: {0}",new[]{"Aperçu non signé disponible : {0}","Versión preliminar sin firma disponible: {0}","תצוגה מקדימה לא חתומה זמינה: {0}","Доступна неподписанная версия: {0}","未签名预览版可用：{0}","未簽章預覽版可用：{0}","署名なしプレビュー版あり: {0}","서명 없는 미리보기 사용 가능: {0}","نسخة تجريبية غير موقعة متاحة: {0}","Prévia sem assinatura disponível: {0}","İmzasız önizleme mevcut: {0}","अहस्ताक्षरित पूर्वावलोकन उपलब्ध: {0}","Anteprima non firmata disponibile: {0}"}},
+            {"Install preview",new[]{"Installer l’aperçu","Instalar versión preliminar","התקנת תצוגה מקדימה","Установить предварительную версию","安装预览版","安裝預覽版","プレビュー版をインストール","미리보기 설치","تثبيت النسخة التجريبية","Instalar prévia","Önizlemeyi kur","पूर्वावलोकन इंस्टॉल करें","Installa anteprima"}},
+            {"Home",new[]{"Accueil","Inicio","בית","Главная","主页","首頁","ホーム","홈","الرئيسية","Início","Ana sayfa","मुखपृष्ठ","Home"}},
+            {"Connection",new[]{"Connexion","Conexión","חיבור","Подключение","连接","連線","接続","연결","الاتصال","Conexão","Bağlantı","कनेक्शन","Connessione"}},
+            {"Clients",new[]{"Clients","Clientes","כלים","Клиенты","客户端","用戶端","クライアント","클라이언트","الأدوات","Clientes","İstemciler","क्लाइंट","Client"}},
+            {"Settings",new[]{"Paramètres","Configuración","הגדרות","Настройки","设置","設定","設定","설정","الإعدادات","Configurações","Ayarlar","सेटिंग्स","Impostazioni"}},
+            {"Your development workspace",new[]{"Votre espace de développement","Tu espacio de desarrollo","סביבת הפיתוח שלך","Ваша среда разработки","你的开发工作区","你的開發工作區","開発ワークスペース","개발 작업 공간","مساحة التطوير الخاصة بك","Seu espaço de desenvolvimento","Geliştirme çalışma alanınız","आपका विकास कार्यक्षेत्र","Il tuo spazio di sviluppo"}},
+            {"Choose your client and check readiness before opening a session.",new[]{"Choisissez un client et vérifiez sa disponibilité avant de démarrer.","Elige un cliente y comprueba su disponibilidad antes de iniciar.","בחרו כלי ובדקו את מוכנותו לפני הפעלת הפעלה.","Выберите клиент и проверьте готовность перед запуском.","选择客户端并在启动会话前检查就绪状态。","選擇用戶端並在啟動工作階段前檢查就緒狀態。","クライアントを選び、セッション開始前に準備状況を確認します。","클라이언트를 선택하고 세션을 시작하기 전에 준비 상태를 확인하세요.","اختر الأداة وتحقق من جاهزيتها قبل بدء الجلسة.","Escolha um cliente e verifique a disponibilidade antes de iniciar.","Oturum açmadan önce istemciyi seçip hazır olup olmadığını kontrol edin.","सत्र शुरू करने से पहले क्लाइंट चुनें और उसकी तैयारी जाँचें।","Scegli il client e verificane la disponibilità prima di avviare una sessione."}},
+            {"Active client",new[]{"Client actif","Cliente activo","כלי פעיל","Активный клиент","当前客户端","目前用戶端","使用中のクライアント","활성 클라이언트","الأداة النشطة","Cliente ativo","Etkin istemci","सक्रिय क्लाइंट","Client attivo"}},
+            {"Client",new[]{"Client","Cliente","כלי","Клиент","客户端","用戶端","クライアント","클라이언트","الأداة","Cliente","İstemci","क्लाइंट","Client"}},
+            {"Installation not checked.",new[]{"Installation non vérifiée.","Instalación sin comprobar.","ההתקנה טרם נבדקה.","Установка не проверена.","尚未检查安装。","尚未檢查安裝。","インストール未確認。","설치를 확인하지 않았습니다.","لم يتم التحقق من التثبيت.","Instalação não verificada.","Kurulum kontrol edilmedi.","इंस्टॉलेशन की जाँच नहीं हुई।","Installazione non verificata."}},
+            {"System route",new[]{"Route système","Ruta del sistema","נתיב מערכת","Системный маршрут","系统网络路径","系統網路路徑","システム経路","시스템 경로","مسار النظام","Rota do sistema","Sistem rotası","सिस्टम मार्ग","Percorso di sistema"}},
+            {"Check the selected environment to begin.",new[]{"Vérifiez l’environnement sélectionné pour commencer.","Comprueba el entorno seleccionado para comenzar.","בדקו את הסביבה שנבחרה כדי להתחיל.","Проверьте выбранную среду, чтобы начать.","请先检查所选环境。","請先檢查所選環境。","選択した環境を確認してください。","선택한 환경을 먼저 확인하세요.","تحقق من البيئة المحددة للبدء.","Verifique o ambiente selecionado para começar.","Başlamak için seçili ortamı kontrol edin.","शुरू करने के लिए चुने गए परिवेश की जाँच करें।","Verifica l’ambiente selezionato per iniziare."}},
+            {"Ready to check",new[]{"Prêt à vérifier","Listo para comprobar","מוכן לבדיקה","Готово к проверке","准备检查","準備檢查","確認可能","확인 준비 완료","جاهز للتحقق","Pronto para verificar","Kontrole hazır","जाँच के लिए तैयार","Pronto per la verifica"}},
+            {"Check environment",new[]{"Vérifier l’environnement","Comprobar entorno","בדיקת סביבה","Проверить среду","检查环境","檢查環境","環境を確認","환경 확인","فحص البيئة","Verificar ambiente","Ortamı kontrol et","परिवेश जाँचें","Verifica ambiente"}},
+            {"Open selected client",new[]{"Ouvrir le client","Abrir cliente","פתיחת הכלי","Открыть клиент","打开客户端","開啟用戶端","クライアントを開く","클라이언트 열기","فتح الأداة","Abrir cliente","İstemciyi aç","क्लाइंट खोलें","Apri client"}},
+            {"Check & launch",new[]{"Vérifier et lancer","Comprobar e iniciar","בדיקה והפעלה","Проверить и запустить","检查并启动","檢查並啟動","確認して起動","확인 후 실행","تحقق وشغّل","Verificar e iniciar","Kontrol et ve başlat","जाँचें और चलाएँ","Verifica e avvia"}},
+            {"Open Codex Desktop",new[]{"Ouvrir Codex Desktop","Abrir Codex Desktop","פתיחת Codex Desktop","Открыть Codex Desktop","打开 Codex Desktop","開啟 Codex Desktop","Codex Desktop を開く","Codex Desktop 열기","فتح Codex Desktop","Abrir Codex Desktop","Codex Desktop’u aç","Codex Desktop खोलें","Apri Codex Desktop"}},
+            {"Cancel",new[]{"Annuler","Cancelar","ביטול","Отмена","取消","取消","キャンセル","취소","إلغاء","Cancelar","İptal","रद्द करें","Annulla"}},
+            {"Save preferences",new[]{"Enregistrer les paramètres","Guardar configuración","שמירת הגדרות","Сохранить настройки","保存设置","儲存設定","設定を保存","설정 저장","حفظ الإعدادات","Salvar configurações","Ayarları kaydet","सेटिंग्स सहेजें","Salva impostazioni"}},
+            {"Forget preferences",new[]{"Supprimer les paramètres","Borrar configuración","מחיקת הגדרות","Удалить настройки","清除设置","清除設定","設定を削除","저장 설정 삭제","حذف الإعدادات","Apagar configurações","Ayarları sil","सहेजी गई सेटिंग्स हटाएँ","Elimina impostazioni"}},
+            {"Browse",new[]{"Parcourir","Examinar","עיון","Обзор","浏览","瀏覽","参照","찾아보기","استعراض","Procurar","Gözat","ब्राउज़ करें","Sfoglia"}},
+            {"Network route",new[]{"Route réseau","Ruta de red","נתיב רשת","Сетевой маршрут","网络路径","網路路徑","ネットワーク経路","네트워크 경로","مسار الشبكة","Rota de rede","Ağ rotası","नेटवर्क मार्ग","Percorso di rete"}},
+            {"Route",new[]{"Route","Ruta","נתיב","Маршрут","路径","路徑","経路","경로","المسار","Rota","Rota","मार्ग","Percorso"}},
+            {"Advanced settings",new[]{"Paramètres avancés","Configuración avanzada","הגדרות מתקדמות","Расширенные настройки","高级设置","進階設定","詳細設定","고급 설정","الإعدادات المتقدمة","Configurações avançadas","Gelişmiş ayarlar","उन्नत सेटिंग्स","Impostazioni avanzate"}},
+            {"HTTP proxy",new[]{"Proxy HTTP","Proxy HTTP","פרוקסי HTTP","HTTP-прокси","HTTP 代理","HTTP 代理","HTTP プロキシ","HTTP 프록시","وكيل HTTP","Proxy HTTP","HTTP proxy","HTTP प्रॉक्सी","Proxy HTTP"}},
+            {"Project",new[]{"Projet","Proyecto","פרויקט","Проект","项目","專案","プロジェクト","프로젝트","المشروع","Projeto","Proje","प्रोजेक्ट","Progetto"}},
+            {"Diagnostic details",new[]{"Détails du diagnostic","Detalles del diagnóstico","פרטי אבחון","Сведения диагностики","诊断详情","診斷詳細資料","診断の詳細","진단 세부 정보","تفاصيل التشخيص","Detalhes do diagnóstico","Tanılama ayrıntıları","निदान विवरण","Dettagli diagnostici"}},
+            {"Show advanced settings",new[]{"Afficher les options avancées","Mostrar opciones avanzadas","הצגת הגדרות מתקדמות","Показать расширенные настройки","显示高级设置","顯示進階設定","詳細設定を表示","고급 설정 표시","عرض الإعدادات المتقدمة","Mostrar opções avançadas","Gelişmiş ayarları göster","उन्नत सेटिंग्स दिखाएँ","Mostra impostazioni avanzate"}},
+            {"Hide advanced settings",new[]{"Masquer les options avancées","Ocultar opciones avanzadas","הסתרת הגדרות מתקדמות","Скрыть расширенные настройки","隐藏高级设置","隱藏進階設定","詳細設定を隠す","고급 설정 숨기기","إخفاء الإعدادات المتقدمة","Ocultar opções avançadas","Gelişmiş ayarları gizle","उन्नत सेटिंग्स छिपाएँ","Nascondi impostazioni avanzate"}},
+            {"Development clients",new[]{"Clients de développement","Clientes de desarrollo","כלי פיתוח","Клиенты разработки","开发客户端","開發用戶端","開発クライアント","개발 클라이언트","أدوات التطوير","Clientes de desenvolvimento","Geliştirme istemcileri","विकास क्लाइंट","Client di sviluppo"}},
+            {"Local installation is separate from sign-in and service access.",new[]{"L’installation locale, la connexion au compte et l’accès au service sont distincts.","La instalación local, el inicio de sesión y el acceso al servicio son independientes.","התקנה מקומית, כניסה לחשבון וגישה לשירות הן נפרדות.","Локальная установка, вход и доступ к сервису проверяются отдельно.","本地安装、登录和服务访问是不同状态。","本機安裝、登入及服務存取是不同狀態。","ローカルのインストール、ログイン、サービスへのアクセスは別々の状態です。","로컬 설치, 로그인, 서비스 접근은 별개 상태입니다.","التثبيت المحلي وتسجيل الدخول والوصول إلى الخدمة حالات منفصلة.","Instalação local, login e acesso ao serviço são independentes.","Yerel kurulum, oturum açma ve hizmet erişimi ayrı durumlardır.","स्थानीय इंस्टॉलेशन, साइन-इन और सेवा पहुँच अलग-अलग हैं।","Installazione locale, accesso all’account e al servizio sono distinti."}},
+            {"Select Codex",new[]{"Choisir Codex","Elegir Codex","בחירת Codex","Выбрать Codex","选择 Codex","選擇 Codex","Codex を選択","Codex 선택","اختيار Codex","Selecionar Codex","Codex’i seç","Codex चुनें","Seleziona Codex"}},
+            {"Official setup",new[]{"Installation officielle","Instalación oficial","התקנה רשמית","Официальная установка","官方安装指南","官方安裝指南","公式セットアップ","공식 설치 안내","التثبيت الرسمي","Instalação oficial","Resmî kurulum","आधिकारिक इंस्टॉलेशन","Installazione ufficiale"}},
+            {"Select Claude Code",new[]{"Choisir Claude Code","Elegir Claude Code","בחירת Claude Code","Выбрать Claude Code","选择 Claude Code","選擇 Claude Code","Claude Code を選択","Claude Code 선택","اختيار Claude Code","Selecionar Claude Code","Claude Code’u seç","Claude Code चुनें","Seleziona Claude Code"}},
+            {"Refresh local inventory",new[]{"Actualiser les installations","Actualizar instalaciones","רענון רשימת כלים","Обновить список установок","刷新本地安装列表","重新整理本機安裝清單","インストール状況を更新","로컬 설치 새로고침","تحديث قائمة الأدوات المحلية","Atualizar instalações","Yerel kurulumları yenile","स्थानीय सूची ताज़ा करें","Aggiorna installazioni"}},
+            {"Device readiness",new[]{"État de l’appareil","Preparación del dispositivo","מוכנות המכשיר","Готовность устройства","设备就绪状态","裝置就緒狀態","デバイスの準備状況","기기 준비 상태","جاهزية الجهاز","Prontidão do dispositivo","Cihaz hazırlığı","डिवाइस की तैयारी","Disponibilità dispositivo"}},
+            {"Create local report",new[]{"Créer un rapport local","Crear informe local","יצירת דוח מקומי","Создать локальный отчёт","创建本地报告","建立本機報告","ローカルレポートを作成","로컬 보고서 만들기","إنشاء تقرير محلي","Criar relatório local","Yerel rapor oluştur","स्थानीय रिपोर्ट बनाएँ","Crea rapporto locale"}},
+            {"Software updates",new[]{"Mises à jour","Actualizaciones de software","עדכוני תוכנה","Обновления ПО","软件更新","軟體更新","ソフトウェア更新","소프트웨어 업데이트","تحديثات البرنامج","Atualizações de software","Yazılım güncellemeleri","सॉफ़्टवेयर अपडेट","Aggiornamenti software"}},
+            {"Update",new[]{"Mettre à jour","Actualizar","עדכון","Обновить","更新","更新","更新","업데이트","تحديث","Atualizar","Güncelle","अपडेट करें","Aggiorna"}},
+            {"Check now",new[]{"Vérifier maintenant","Comprobar ahora","בדיקה כעת","Проверить сейчас","立即检查","立即檢查","今すぐ確認","지금 확인","تحقق الآن","Verificar agora","Şimdi kontrol et","अभी जाँचें","Verifica ora"}},
+            {"Open Store updates",new[]{"Ouvrir les mises à jour Store","Abrir actualizaciones de Store","פתיחת עדכוני Store","Открыть обновления Store","打开 Store 更新","開啟 Store 更新","Store の更新を開く","Store 업데이트 열기","فتح تحديثات Store","Abrir atualizações da Store","Store güncellemelerini aç","Store अपडेट खोलें","Apri aggiornamenti Store"}},
+            {"Release notes",new[]{"Notes de version","Notas de la versión","הערות גרסה","Примечания к выпуску","发行说明","版本資訊","リリースノート","릴리스 노트","ملاحظات الإصدار","Notas da versão","Sürüm notları","रिलीज़ नोट्स","Note di rilascio"}},
+            {"Appearance",new[]{"Apparence","Apariencia","מראה","Внешний вид","外观","外觀","外観","모양","المظهر","Aparência","Görünüm","दिखावट","Aspetto"}},
+            {"Theme",new[]{"Thème","Tema","ערכת נושא","Тема","主题","主題","テーマ","테마","السمة","Tema","Tema","थीम","Tema"}},
+            {"Language",new[]{"Langue","Idioma","שפה","Язык","语言","語言","言語","언어","اللغة","Idioma","Dil","भाषा","Lingua"}},
+            {"Local preferences",new[]{"Préférences locales","Preferencias locales","הגדרות מקומיות","Локальные настройки","本地设置","本機設定","ローカル設定","로컬 설정","الإعدادات المحلية","Preferências locais","Yerel ayarlar","स्थानीय सेटिंग्स","Preferenze locali"}},
+            {"Privacy and diagnostics",new[]{"Confidentialité et diagnostic","Privacidad y diagnóstico","פרטיות ואבחון","Конфиденциальность и диагностика","隐私与诊断","隱私與診斷","プライバシーと診断","개인정보 보호 및 진단","الخصوصية والتشخيص","Privacidade e diagnóstico","Gizlilik ve tanılama","गोपनीयता और निदान","Privacy e diagnostica"}},
+            {"Automatic release checks",new[]{"Vérification automatique des versions","Comprobación automática de versiones","בדיקת גרסאות אוטומטית","Автопроверка обновлений","自动检查更新","自動檢查更新","更新の自動確認","자동 업데이트 확인","التحقق التلقائي من الإصدارات","Verificação automática de versões","Otomatik sürüm kontrolü","अपडेट की स्वतः जाँच","Verifica automatica versioni"}},
+            {"Checks release metadata only. No automatic installation.",new[]{"Vérifie uniquement les métadonnées. Aucune installation automatique.","Solo comprueba los metadatos. No instala automáticamente.","בדיקת מטא־נתוני גרסה בלבד. ללא התקנה אוטומטית.","Проверяются только метаданные. Автоустановки нет.","仅检查发行元数据，不自动安装。","僅檢查版本中繼資料，不自動安裝。","リリース情報のみ確認し、自動インストールはしません。","릴리스 정보만 확인하며 자동 설치하지 않습니다.","يفحص بيانات الإصدار فقط. لا تثبيت تلقائي.","Verifica apenas metadados. Sem instalação automática.","Yalnızca sürüm meta verileri kontrol edilir. Otomatik kurulum yoktur.","केवल रिलीज़ की जानकारी जाँची जाती है। स्वतः इंस्टॉलेशन नहीं होता।","Verifica solo i metadati. Nessuna installazione automatica."}},
+            {"Dark",new[]{"Sombre","Oscuro","כהה","Тёмная","深色","深色","ダーク","어두운","داكن","Escuro","Koyu","गहरा","Scuro"}},
+            {"Light",new[]{"Clair","Claro","בהיר","Светлая","浅色","淺色","ライト","밝은","فاتح","Claro","Açık","हल्का","Chiaro"}},
+            {"System",new[]{"Système","Sistema","מערכת","Системный","系统","系統","システム","시스템","النظام","Sistema","Sistem","सिस्टम","Sistema"}},
+            {"Manual",new[]{"Manuel","Manual","ידני","Ручной","手动","手動","手動","수동","يدوي","Manual","Elle","मैन्युअल","Manuale"}},
+            {"Direct",new[]{"Direct","Directo","ישיר","Прямой","直连","直接","直接","직접","مباشر","Direto","Doğrudan","सीधा","Diretto"}},
+            {"Installed",new[]{"Installé","Instalado","מותקן","Установлен","已安装","已安裝","インストール済み","설치됨","مثبت","Instalado","Yüklü","इंस्टॉल है","Installato"}},
+            {"sign-in and service access not verified",new[]{"connexion et accès au service non vérifiés","inicio de sesión y acceso sin verificar","כניסה וגישה לשירות לא נבדקו","вход и доступ к сервису не проверены","登录和服务访问未验证","登入及服務存取未驗證","ログインとサービス利用は未確認","로그인 및 서비스 접근 미확인","لم يتم التحقق من الدخول والوصول للخدمة","login e acesso não verificados","oturum ve hizmet erişimi doğrulanmadı","साइन-इन और सेवा पहुँच सत्यापित नहीं","accesso e servizio non verificati"}},
+            {"Not found",new[]{"Introuvable","No encontrado","לא נמצא","Не найден","未找到","找不到","見つかりません","찾을 수 없음","غير موجود","Não encontrado","Bulunamadı","नहीं मिला","Non trovato"}},
+            {"review official setup",new[]{"consulter l’installation officielle","consultar la instalación oficial","עיינו בהתקנה הרשמית","см. официальную установку","查看官方安装指南","查看官方安裝指南","公式セットアップを確認","공식 설치 안내 확인","راجع التثبيت الرسمي","consulte a instalação oficial","resmî kurulumu inceleyin","आधिकारिक इंस्टॉलेशन देखें","consulta l’installazione ufficiale"}},
+            {"Local sign-in configured",new[]{"Connexion locale configurée","Inicio de sesión local configurado","כניסה מקומית מוגדרת","Локальный вход настроен","本地登录已配置","本機登入已設定","ローカルログイン設定済み","로컬 로그인 구성됨","تم إعداد الدخول المحلي","Login local configurado","Yerel oturum yapılandırıldı","स्थानीय साइन-इन कॉन्फ़िगर है","Accesso locale configurato"}},
+            {"Local sign-in not confirmed",new[]{"Connexion locale non confirmée","Inicio local sin confirmar","כניסה מקומית לא אושרה","Локальный вход не подтверждён","本地登录未确认","本機登入未確認","ローカルログイン未確認","로컬 로그인 미확인","الدخول المحلي غير مؤكد","Login local não confirmado","Yerel oturum doğrulanmadı","स्थानीय साइन-इन की पुष्टि नहीं","Accesso locale non confermato"}},
+            {"Network checks passed",new[]{"Vérifications réseau réussies","Pruebas de red superadas","בדיקות הרשת הצליחו","Сетевые проверки пройдены","网络检查通过","網路檢查通過","ネットワーク確認成功","네트워크 검사 통과","نجحت فحوص الشبكة","Testes de rede aprovados","Ağ kontrolleri başarılı","नेटवर्क जाँच सफल","Verifiche di rete riuscite"}},
+            {"Network readiness not confirmed",new[]{"Disponibilité réseau non confirmée","Disponibilidad de red sin confirmar","מוכנות הרשת לא אושרה","Готовность сети не подтверждена","网络就绪状态未确认","網路就緒狀態未確認","ネットワーク準備未確認","네트워크 준비 미확인","جاهزية الشبكة غير مؤكدة","Prontidão da rede não confirmada","Ağ hazırlığı doğrulanmadı","नेटवर्क की तैयारी की पुष्टि नहीं","Disponibilità rete non confermata"}},
+            {"Desktop registration found",new[]{"Inscription Desktop trouvée","Registro de Desktop encontrado","רישום Desktop נמצא","Регистрация Desktop найдена","找到 Desktop 注册","找到 Desktop 註冊","Desktop 登録あり","Desktop 등록 확인","تم العثور على تسجيل Desktop","Registro Desktop encontrado","Desktop kaydı bulundu","Desktop पंजीकरण मिला","Registrazione Desktop trovata"}},
+            {"Desktop registration not confirmed",new[]{"Inscription Desktop non confirmée","Registro de Desktop sin confirmar","רישום Desktop לא אושר","Регистрация Desktop не подтверждена","Desktop 注册未确认","Desktop 註冊未確認","Desktop 登録未確認","Desktop 등록 미확인","تسجيل Desktop غير مؤكد","Registro Desktop não confirmado","Desktop kaydı doğrulanmadı","Desktop पंजीकरण की पुष्टि नहीं","Registrazione Desktop non confermata"}},
+            {"Model access not tested",new[]{"Accès au modèle non testé","Acceso al modelo sin probar","גישה למודל לא נבדקה","Доступ к модели не проверен","未测试模型访问","未測試模型存取","モデルアクセス未テスト","모델 접근 미검사","لم يُختبر الوصول إلى النموذج","Acesso ao modelo não testado","Model erişimi test edilmedi","मॉडल पहुँच की जाँच नहीं","Accesso al modello non testato"}},
+            {"HTTPS checks passed",new[]{"Vérifications HTTPS réussies","Pruebas HTTPS superadas","בדיקות HTTPS הצליחו","Проверки HTTPS пройдены","HTTPS 检查通过","HTTPS 檢查通過","HTTPS 確認成功","HTTPS 검사 통과","نجحت فحوص HTTPS","Testes HTTPS aprovados","HTTPS kontrolleri başarılı","HTTPS जाँच सफल","Verifiche HTTPS riuscite"}},
+            {"Local inventory unavailable.",new[]{"Inventaire local indisponible.","Inventario local no disponible.","רשימת הכלים אינה זמינה.","Локальный список недоступен.","无法检查本地安装。","無法檢查本機安裝。","ローカル確認不可。","로컬 설치 확인 불가.","القائمة المحلية غير متاحة.","Inventário local indisponível.","Yerel envanter kullanılamıyor.","स्थानीय सूची उपलब्ध नहीं।","Inventario locale non disponibile."}},
+            {"Update status not checked.",new[]{"État des mises à jour non vérifié.","Actualizaciones sin comprobar.","מצב העדכון לא נבדק.","Обновления не проверены.","尚未检查更新。","尚未檢查更新。","更新未確認。","업데이트 미확인.","لم يتم التحقق من التحديثات.","Atualizações não verificadas.","Güncelleme durumu kontrol edilmedi.","अपडेट की जाँच नहीं हुई।","Aggiornamenti non verificati."}},
+            {"Checking the official release channel...",new[]{"Vérification du canal officiel…","Comprobando el canal oficial…","בודק את ערוץ ההפצה הרשמי…","Проверка официального канала…","正在检查官方发布渠道…","正在檢查官方發佈管道…","公式リリースを確認中…","공식 릴리스 채널 확인 중…","جارٍ التحقق من قناة الإصدار الرسمية…","Verificando o canal oficial…","Resmî sürüm kanalı kontrol ediliyor…","आधिकारिक रिलीज़ चैनल की जाँच हो रही है…","Verifica del canale ufficiale…"}},
+            {"No newer stable release found.",new[]{"Aucune version stable plus récente trouvée.","No se encontró una versión estable más reciente.","לא נמצאה גרסה יציבה חדשה יותר.","Более новая стабильная версия не найдена.","未发现更新的稳定版本。","未找到更新的穩定版本。","新しい安定版はありません。","더 최신의 안정 버전이 없습니다.","لم يُعثر على إصدار مستقر أحدث.","Nenhuma versão estável mais recente encontrada.","Daha yeni kararlı sürüm bulunamadı.","कोई नया स्थिर संस्करण नहीं मिला।","Nessuna versione stabile più recente trovata."}},
+            {"Version {0} is available. Signature checked before installation.",new[]{"Version {0} disponible. Signature vérifiée avant installation.","Versión {0} disponible. Se verificará la firma antes de instalar.","גרסה {0} זמינה. החתימה תיבדק לפני ההתקנה.","Доступна версия {0}. Подпись проверяется до установки.","版本 {0} 可用，安装前验证签名。","版本 {0} 可用，安裝前驗證簽章。","バージョン {0} が利用可能です。インストール前に署名を確認します。","버전 {0} 사용 가능. 설치 전 서명을 확인합니다.","الإصدار {0} متاح. يُتحقق من التوقيع قبل التثبيت.","Versão {0} disponível. Assinatura verificada antes da instalação.","{0} sürümü mevcut. Kurulumdan önce imza doğrulanır.","संस्करण {0} उपलब्ध है। इंस्टॉलेशन से पहले हस्ताक्षर जाँचे जाएँगे।","Versione {0} disponibile. Firma verificata prima dell’installazione."}},
+            {"Version {0} found. Installation requires trusted publisher enrollment.",new[]{"Version {0} trouvée. L’installation exige un éditeur de confiance enregistré.","Versión {0} encontrada. La instalación requiere registrar un editor de confianza.","גרסה {0} נמצאה. נדרש רישום מפרסם מהימן להתקנה.","Найдена версия {0}. Для установки нужен зарегистрированный доверенный издатель.","找到版本 {0}，安装需要登记受信任的发布者。","找到版本 {0}，安裝需要登錄受信任的發行者。","バージョン {0} が見つかりました。インストールには信頼できる発行元の登録が必要です。","버전 {0} 발견. 설치하려면 신뢰할 수 있는 게시자를 등록해야 합니다.","عُثر على الإصدار {0}. يتطلب التثبيت تسجيل ناشر موثوق.","Versão {0} encontrada. Instalação exige registro de editor confiável.","{0} sürümü bulundu. Kurulum için güvenilir yayıncı kaydı gerekir.","संस्करण {0} मिला। इंस्टॉलेशन के लिए विश्वसनीय प्रकाशक का पंजीकरण आवश्यक है।","Versione {0} trovata. L’installazione richiede un editore attendibile registrato."}},
+            {"Verifying and installing update...",new[]{"Vérification et installation…","Verificando e instalando…","אימות והתקנה…","Проверка и установка обновления…","正在验证并安装更新…","正在驗證並安裝更新…","更新を検証してインストール中…","업데이트 확인 및 설치 중…","جارٍ التحقق والتثبيت…","Verificando e instalando…","Güncelleme doğrulanıp kuruluyor…","अपडेट सत्यापित और इंस्टॉल हो रहा है…","Verifica e installazione…"}},
+            {"Update check unavailable. Use Check now to try again.",new[]{"Vérification indisponible. Réessayez manuellement.","No se pudo comprobar. Vuelve a intentarlo manualmente.","בדיקת עדכונים אינה זמינה. נסו שוב ידנית.","Проверка недоступна. Повторите вручную.","无法检查更新，请手动重试。","無法檢查更新，請手動重試。","更新確認不可。手動で再試行してください。","업데이트 확인 불가. 수동으로 다시 확인하세요.","تعذر التحقق من التحديثات. أعد المحاولة يدوياً.","Verificação indisponível. Tente novamente manualmente.","Güncelleme kontrolü yapılamadı. Elle tekrar deneyin.","अपडेट जाँच उपलब्ध नहीं। मैन्युअल रूप से पुनः जाँचें।","Verifica non disponibile. Riprova manualmente."}},
+            {"Installed version {0}",new[]{"Version installée {0}","Versión instalada {0}","גרסה מותקנת {0}","Установленная версия {0}","已安装版本 {0}","已安裝版本 {0}","インストール済みバージョン {0}","설치된 버전 {0}","الإصدار المثبت {0}","Versão instalada {0}","Yüklü sürüm {0}","इंस्टॉल किया गया संस्करण {0}","Versione installata {0}"}},
+            {"Connection not verified",new[]{"Connexion non vérifiée","Conexión sin verificar","החיבור לא אומת","Подключение не проверено","连接未验证","連線未驗證","接続未確認","연결 미확인","الاتصال غير مؤكد","Conexão não verificada","Bağlantı doğrulanmadı","कनेक्शन सत्यापित नहीं","Connessione non verificata"}},
+            {"Not verified",new[]{"Non vérifié","Sin verificar","לא אומת","Не проверено","未验证","未驗證","未確認","미확인","غير مؤكد","Não verificado","Doğrulanmadı","सत्यापित नहीं","Non verificato"}},
+            {"Checks completed",new[]{"Vérifications terminées","Comprobaciones finalizadas","הבדיקות הושלמו","Проверки завершены","检查完成","檢查完成","確認完了","확인 완료","اكتملت الفحوص","Verificações concluídas","Kontroller tamamlandı","जाँच पूरी हुई","Verifiche completate"}},
+            {"Client installation not found; no network check was performed.",new[]{"Client introuvable ; aucune vérification réseau effectuée.","No se encontró el cliente; no se comprobó la red.","הכלי לא נמצא; לא בוצעה בדיקת רשת.","Клиент не найден; сеть не проверялась.","未找到客户端；未执行网络检查。","未找到用戶端；未執行網路檢查。","クライアントが見つからず、ネットワーク確認は未実施です。","클라이언트를 찾지 못해 네트워크를 검사하지 않았습니다.","لم يُعثر على الأداة؛ لم يُفحص الاتصال.","Cliente não encontrado; rede não verificada.","İstemci bulunamadı; ağ kontrolü yapılmadı.","क्लाइंट नहीं मिला; नेटवर्क जाँच नहीं हुई।","Client non trovato; rete non verificata."}},
+            {"Client discovery failed",new[]{"Client introuvable","No se encontró el cliente","חיפוש הכלי נכשל","Клиент не найден","客户端发现失败","用戶端搜尋失敗","クライアント検出失敗","클라이언트 검색 실패","فشل العثور على الأداة","Cliente não encontrado","İstemci bulunamadı","क्लाइंट नहीं मिला","Ricerca client non riuscita"}},
+            {"Check failed",new[]{"Échec de la vérification","Comprobación fallida","הבדיקה נכשלה","Ошибка проверки","检查失败","檢查失敗","確認失敗","확인 실패","فشل التحقق","Falha na verificação","Kontrol başarısız","जाँच विफल","Verifica non riuscita"}},
+            {"Cancelled",new[]{"Annulé","Cancelado","בוטל","Отменено","已取消","已取消","キャンセル済み","취소됨","تم الإلغاء","Cancelado","İptal edildi","रद्द किया गया","Annullato"}},
+            {"Copy report",new[]{"Copier le rapport","Copiar informe","העתקת דוח","Копировать отчёт","复制报告","複製報告","レポートをコピー","보고서 복사","نسخ التقرير","Copiar relatório","Raporu kopyala","रिपोर्ट कॉपी करें","Copia rapporto"}},
+            {"Close",new[]{"Fermer","Cerrar","סגירה","Закрыть","关闭","關閉","閉じる","닫기","إغلاق","Fechar","Kapat","बंद करें","Chiudi"}},
+            {"Copied",new[]{"Copié","Copiado","הועתק","Скопировано","已复制","已複製","コピー済み","복사됨","تم النسخ","Copiado","Kopyalandı","कॉपी किया गया","Copiato"}},
+            {"Preferences saved.",new[]{"Paramètres enregistrés.","Configuración guardada.","ההגדרות נשמרו.","Настройки сохранены.","设置已保存。","設定已儲存。","設定を保存しました。","설정을 저장했습니다.","تم حفظ الإعدادات.","Configurações salvas.","Ayarlar kaydedildi.","सेटिंग्स सहेजी गईं।","Impostazioni salvate."}},
+            {"Preferences deleted.",new[]{"Paramètres supprimés.","Configuración eliminada.","ההגדרות נמחקו.","Настройки удалены.","设置已清除。","設定已清除。","設定を削除しました。","설정을 삭제했습니다.","تم حذف الإعدادات.","Configurações apagadas.","Ayarlar silindi.","सेटिंग्स हटा दी गईं।","Impostazioni eliminate."}},
+            {"Updates are managed by Microsoft Store.",new[]{"Les mises à jour sont gérées par Microsoft Store.","Microsoft Store gestiona las actualizaciones.","העדכונים מנוהלים על ידי Microsoft Store.","Обновления управляются Microsoft Store.","更新由 Microsoft Store 管理。","更新由 Microsoft Store 管理。","更新は Microsoft Store が管理します。","Microsoft Store에서 업데이트를 관리합니다.","يدير Microsoft Store التحديثات.","O Microsoft Store gerencia as atualizações.","Güncellemeler Microsoft Store tarafından yönetilir.","अपडेट Microsoft Store द्वारा प्रबंधित होते हैं।","Gli aggiornamenti sono gestiti da Microsoft Store."}},
+            {"Package identity unavailable; updates disabled.",new[]{"Identité du paquet indisponible ; mises à jour désactivées.","Identidad del paquete no disponible; actualizaciones desactivadas.","זהות החבילה לא זמינה; העדכונים מושבתים.","Идентификатор пакета недоступен; обновления отключены.","包标识不可用；更新已禁用。","套件識別不可用；更新已停用。","パッケージ ID 不明のため更新無効。","패키지 ID 확인 불가, 업데이트 비활성화.","هوية الحزمة غير متاحة؛ التحديثات معطلة.","Identidade do pacote indisponível; atualizações desativadas.","Paket kimliği yok; güncellemeler devre dışı.","पैकेज पहचान उपलब्ध नहीं; अपडेट अक्षम हैं।","Identità pacchetto non disponibile; aggiornamenti disabilitati."}},
+            {"Review the selected route and development directory. Technical details are optional.",new[]{"Vérifiez la route réseau et le dossier de développement. Détails techniques facultatifs.","Revisa la ruta de red y la carpeta de desarrollo. Los detalles técnicos son opcionales.","בדקו את נתיב הרשת ותיקיית הפיתוח. פרטים טכניים הם אופציונליים.","Проверьте маршрут и папку разработки. Технические детали необязательны.","检查网络路径和开发目录。技术详情为可选项。","檢查網路路徑與開發目錄。技術詳細資料為選用項目。","ネットワーク経路と開発フォルダーを確認します。技術詳細は任意です。","네트워크 경로와 개발 폴더를 확인하세요. 기술 정보는 선택 사항입니다.","راجع مسار الشبكة ومجلد التطوير. التفاصيل التقنية اختيارية.","Revise a rota e a pasta de desenvolvimento. Detalhes técnicos são opcionais.","Ağ rotasını ve geliştirme klasörünü inceleyin. Teknik ayrıntılar isteğe bağlıdır.","नेटवर्क मार्ग और विकास फ़ोल्डर की समीक्षा करें। तकनीकी विवरण वैकल्पिक हैं।","Controlla il percorso di rete e la cartella di sviluppo. I dettagli tecnici sono facoltativi."}},
+            {"Personalize the workspace. Preferences are saved only on request.",new[]{"Personnalisez l’espace de travail. Les paramètres sont enregistrés sur demande.","Personaliza el espacio de trabajo. La configuración se guarda solo a petición.","התאימו את סביבת העבודה. ההגדרות נשמרות רק לפי בקשה.","Настройте рабочее пространство. Настройки сохраняются по запросу.","个性化工作区。仅在主动保存时记录设置。","個人化工作區。僅在主動儲存時記錄設定。","ワークスペースをカスタマイズします。設定は明示的に保存した場合のみ記録します。","작업 공간을 설정하세요. 요청할 때만 설정을 저장합니다.","خصص مساحة العمل. تُحفظ الإعدادات عند طلبك فقط.","Personalize o espaço. As configurações só são salvas sob solicitação.","Çalışma alanını kişiselleştirin. Ayarlar yalnızca isteğinizle kaydedilir.","कार्यक्षेत्र को अनुकूलित करें। सेटिंग्स केवल आपके अनुरोध पर सहेजी जाती हैं।","Personalizza lo spazio. Le impostazioni sono salvate solo su richiesta."}},
+            {"Inspect the device locally and copy a report without account information.",new[]{"Inspectez l’appareil localement et copiez un rapport sans données de compte.","Inspecciona el dispositivo localmente y copia un informe sin datos de cuenta.","בדקו את המכשיר מקומית והעתיקו דוח ללא פרטי חשבון.","Проверьте устройство локально и скопируйте отчёт без данных аккаунта.","在本地检查设备并复制不含帐户信息的报告。","在本機檢查裝置並複製不含帳戶資訊的報告。","デバイスをローカルで確認し、アカウント情報を含まないレポートをコピーします。","기기를 로컬에서 확인하고 계정 정보 없는 보고서를 복사하세요.","افحص الجهاز محلياً وانسخ تقريراً دون معلومات الحساب.","Verifique o dispositivo localmente e copie um relatório sem dados da conta.","Cihazı yerel olarak inceleyin ve hesap bilgisi içermeyen raporu kopyalayın.","डिवाइस की स्थानीय जाँच करें और बिना खाता जानकारी वाली रिपोर्ट कॉपी करें।","Controlla il dispositivo localmente e copia un rapporto senza dati dell’account."}},
+            {"Download and verify version {0}? The current version will be retained.",new[]{"Télécharger et vérifier la version {0} ? La version actuelle sera conservée.","¿Descargar y verificar la versión {0}? Se conservará la versión actual.","להוריד ולאמת גרסה {0}? הגרסה הנוכחית תישמר.","Скачать и проверить версию {0}? Текущая версия будет сохранена.","下载并验证版本 {0}？当前版本将保留。","下載並驗證版本 {0}？目前版本將保留。","バージョン {0} をダウンロードして検証しますか？現行版は保持されます。","버전 {0}을 다운로드하고 확인할까요? 현재 버전은 유지됩니다.","هل تريد تنزيل الإصدار {0} والتحقق منه؟ سيُحتفظ بالإصدار الحالي.","Baixar e verificar a versão {0}? A versão atual será mantida.","{0} sürümü indirilip doğrulansın mı? Mevcut sürüm korunacaktır.","संस्करण {0} डाउनलोड और सत्यापित करें? वर्तमान संस्करण सुरक्षित रहेगा।","Scaricare e verificare la versione {0}? La versione attuale sarà conservata."}},
+            {"VAUMIS update",new[]{"Mise à jour VAUMIS","Actualización de VAUMIS","עדכון VAUMIS","Обновление VAUMIS","VAUMIS 更新","VAUMIS 更新","VAUMIS 更新","VAUMIS 업데이트","تحديث VAUMIS","Atualização VAUMIS","VAUMIS güncellemesi","VAUMIS अपडेट","Aggiornamento VAUMIS"}},
+            {"Signature and integrity verified. Activate this update? Existing client sessions will not be stopped.",new[]{"Signature et intégrité vérifiées. Activer la mise à jour ? Les sessions en cours ne seront pas arrêtées.","Firma e integridad verificadas. ¿Activar la actualización? No se detendrán las sesiones existentes.","החתימה והשלמות אומתו. להפעיל את העדכון? הפעלות קיימות לא יופסקו.","Подпись и целостность проверены. Активировать обновление? Текущие сеансы не будут остановлены.","签名和完整性已验证。激活更新？现有会话不会停止。","簽章與完整性已驗證。啟用更新？現有工作階段不會停止。","署名と整合性を確認しました。更新を有効化しますか？既存のセッションは停止しません。","서명과 무결성을 확인했습니다. 업데이트를 활성화할까요? 기존 세션은 종료되지 않습니다.","تم التحقق من التوقيع والسلامة. تفعيل التحديث؟ لن تتوقف الجلسات الحالية.","Assinatura e integridade verificadas. Ativar atualização? As sessões existentes não serão interrompidas.","İmza ve bütünlük doğrulandı. Güncelleme etkinleştirilsin mi? Mevcut oturumlar durdurulmaz.","हस्ताक्षर और अखंडता सत्यापित हैं। अपडेट सक्रिय करें? मौजूदा सत्र बंद नहीं होंगे।","Firma e integrità verificate. Attivare l’aggiornamento? Le sessioni esistenti non verranno interrotte."}},
+            {"No model request was sent.",new[]{"Aucune requête au modèle envoyée.","No se envió ninguna solicitud al modelo.","לא נשלחה בקשה למודל.","Запрос к модели не отправлялся.","未发送模型请求。","未傳送模型請求。","モデルへのリクエストは送信していません。","모델 요청을 보내지 않았습니다.","لم يُرسل أي طلب إلى النموذج.","Nenhuma solicitação ao modelo foi enviada.","Modele istek gönderilmedi.","मॉडल को कोई अनुरोध नहीं भेजा गया।","Nessuna richiesta al modello inviata."}},
+            {"Codex network checks passed.",new[]{"Vérifications réseau Codex réussies.","Pruebas de red de Codex superadas.","בדיקות הרשת של Codex הצליחו.","Сетевые проверки Codex пройдены.","Codex 网络检查通过。","Codex 網路檢查通過。","Codex のネットワーク確認に成功しました。","Codex 네트워크 검사 통과.","نجحت فحوص شبكة Codex.","Testes de rede do Codex aprovados.","Codex ağ kontrolleri başarılı.","Codex नेटवर्क जाँच सफल।","Verifiche di rete Codex riuscite."}},
+            {"HTTPS reachable; tool network readiness not fully verified.",new[]{"HTTPS accessible ; disponibilité réseau du client non entièrement vérifiée.","HTTPS accesible; red del cliente no verificada por completo.","HTTPS נגיש; מוכנות הרשת של הכלי לא אומתה במלואה.","HTTPS доступен; готовность сети клиента подтверждена не полностью.","HTTPS 可达，客户端网络就绪状态未完全验证。","HTTPS 可達，用戶端網路就緒狀態未完全驗證。","HTTPS は接続可能ですが、クライアントのネットワーク準備は未確認です。","HTTPS 연결 가능, 클라이언트 네트워크 준비는 완전히 확인되지 않았습니다.","HTTPS متاح؛ جاهزية شبكة الأداة غير مؤكدة بالكامل.","HTTPS acessível; rede do cliente não totalmente verificada.","HTTPS erişilebilir; istemci ağ hazırlığı tam doğrulanmadı.","HTTPS उपलब्ध है; क्लाइंट नेटवर्क की पूरी तैयारी सत्यापित नहीं है।","HTTPS raggiungibile; rete del client non completamente verificata."}},
+            {"Local auth configured.",new[]{"Authentification locale configurée.","Autenticación local configurada.","אימות מקומי מוגדר.","Локальная авторизация настроена.","本地身份验证已配置。","本機驗證已設定。","ローカル認証設定済み。","로컬 인증 구성됨.","تم إعداد المصادقة المحلية.","Autenticação local configurada.","Yerel kimlik doğrulama yapılandırıldı.","स्थानीय प्रमाणीकरण कॉन्फ़िगर है।","Autenticazione locale configurata."}},
+            {"Auth not confirmed.",new[]{"Authentification non confirmée.","Autenticación sin confirmar.","האימות לא אושר.","Авторизация не подтверждена.","身份验证未确认。","驗證未確認。","認証未確認。","인증 미확인.","المصادقة غير مؤكدة.","Autenticação não confirmada.","Kimlik doğrulama onaylanmadı.","प्रमाणीकरण की पुष्टि नहीं।","Autenticazione non confermata."}},
+        };
+        internal static int InternationalKeyCount {get{return International.Count;}}
+        private static string Lookup(string code,string key)
+        {
+            string[] v;
+            int i=Index(code);
+            if(i==1||i==2)return Map.TryGetValue(key,out v)?v[i-1]:key;
+            if(i>=3)return International.TryGetValue(key,out v)?v[i-3]:key;
+            return key;
+        }
+        private static readonly Dictionary<string,string[]> Map=new Dictionary<string,string[]>(StringComparer.Ordinal)
+        {
+            {"Save appearance",new[]{"ذخیره زبان و ظاهر","Darstellung speichern"}},
+            {"Update available",new[]{"نسخه جدید موجود است","Update verfügbar"}},
+            {"Build verification",new[]{"گزارش ساخت و اعتبارسنجی","Buildprüfung"}},
+            {"Could not open official release page.",new[]{"باز کردن صفحه رسمی انتشار ممکن نبود.","Offizielle Veröffentlichungsseite konnte nicht geöffnet werden."}},
+            {"Selected local proxy is unavailable.",new[]{"پروکسی محلی انتخاب‌شده در دسترس نیست.","Gewählter lokaler Proxy ist nicht verfügbar."}},
+            {"Update check timed out or output was incomplete.",new[]{"زمان بررسی به پایان رسید یا پاسخ ناقص بود.","Update-Prüfung dauerte zu lange oder war unvollständig."}},
+            {"Download preview",new[]{"دریافت نسخه آزمایشی","Vorschau herunterladen"}},
+            {"No newer preview found.",new[]{"نسخه آزمایشی جدیدتری یافت نشد.","Keine neuere Vorschau gefunden."}},
+            {"Unsigned preview: manual download only. Automatic installation is disabled.",new[]{"نسخه آزمایشی بدون امضا: فقط دریافت دستی. نصب خودکار غیرفعال است.","Unsignierte Vorschau: nur manueller Download. Automatische Installation deaktiviert."}},
+            {"Unsigned preview available: {0}",new[]{"نسخه آزمایشی بدون امضا موجود است: {0}","Unsignierte Vorschau verfügbar: {0}"}},
+            {"Open the official preview download page? This file is unsigned. Verify the build checksum independently before running it. No file will be installed automatically.",new[]{"صفحه رسمی دریافت نسخه آزمایشی باز شود؟ این فایل امضا ندارد. پیش از اجرا هش ساخت را مستقل بررسی کنید. هیچ فایلی خودکار نصب نمی‌شود.","Offizielle Downloadseite öffnen? Die Datei ist unsigniert. Prüfsumme vor dem Ausführen unabhängig prüfen. Keine automatische Installation."}},
+            {"Install preview",new[]{"نصب نسخه آزمایشی","Vorschau installieren"}},
+            {"Install the current unsigned preview for your Windows account. A matching checksum is not a publisher signature.",new[]{"نسخه آزمایشی بدون امضا را برای حساب ویندوز خود نصب کنید. تطابق هش به معنی امضای ناشر نیست.","Installieren Sie die unsignierte Vorschau für Ihr Windows-Konto. Eine passende Prüfsumme ist keine Herausgebersignatur."}},
+            {"Enter the expected SHA-256 from the verified build record. This unsigned preview has no verified publisher. No Windows security settings will be changed.",new[]{"هش SHA-256 مورد انتظار را از گزارش معتبر ساخت وارد کنید. ناشر این نسخه بدون امضا تأیید نشده است. تنظیمات امنیتی ویندوز تغییر نمی‌کنند.","Geben Sie den erwarteten SHA-256-Wert aus dem verifizierten Buildbericht ein. Diese unsignierte Vorschau hat keinen bestätigten Herausgeber. Windows-Sicherheitseinstellungen bleiben unverändert."}},
+            {"Preview installed. Open VAUMIS Dev Launcher (Preview) from the Start menu.",new[]{"نسخه آزمایشی نصب شد. VAUMIS Dev Launcher (Preview) را از منوی Start باز کنید.","Vorschau installiert. Öffnen Sie VAUMIS Dev Launcher (Preview) im Startmenü."}},
+            {"Installation refused or unavailable. Check the expected checksum and local permissions.",new[]{"نصب رد شد یا در دسترس نیست. هش مورد انتظار و دسترسی محلی را بررسی کنید.","Installation verweigert oder nicht verfügbar. Prüfsumme und lokale Berechtigungen prüfen."}},
+            {"Home",new[]{"خانه","Start"}},
+            {"Connection",new[]{"اتصال","Verbindung"}},
+            {"Clients",new[]{"ابزارها","Clients"}},
+            {"Settings",new[]{"تنظیمات","Einstellungen"}},
+            {"Your development workspace",new[]{"محیط توسعه شما","Ihre Entwicklungsumgebung"}},
+            {"Choose your client and check readiness before opening a session.",new[]{"ابزار خود را انتخاب و آمادگی آن را پیش از شروع بررسی کنید.","Wählen Sie Ihren Client und prüfen Sie die Bereitschaft vor dem Start."}},
+            {"Active client",new[]{"ابزار فعال","Aktiver Client"}},
+            {"Client",new[]{"ابزار","Client"}},
+            {"Installation not checked.",new[]{"نصب هنوز بررسی نشده است.","Installation noch nicht geprüft."}},
+            {"System route",new[]{"مسیر شبکه سیستم","Systemroute"}},
+            {"Check the selected environment to begin.",new[]{"برای شروع، محیط انتخاب‌شده را بررسی کنید.","Prüfen Sie zunächst die gewählte Umgebung."}},
+            {"Ready to check",new[]{"آماده بررسی","Bereit zur Prüfung"}},
+            {"Check environment",new[]{"بررسی آمادگی","Umgebung prüfen"}},
+            {"Open selected client",new[]{"اجرای ابزار","Client öffnen"}},
+            {"Check & launch",new[]{"بررسی و اجرا","Prüfen und starten"}},
+            {"Open Codex Desktop",new[]{"اجرای Codex Desktop","Codex Desktop öffnen"}},
+            {"Cancel",new[]{"لغو","Abbrechen"}},
+            {"Save preferences",new[]{"ذخیره تنظیمات","Einstellungen speichern"}},
+            {"Forget preferences",new[]{"حذف تنظیمات ذخیره‌شده","Gespeicherte Einstellungen löschen"}},
+            {"Browse",new[]{"انتخاب پوشه","Durchsuchen"}},
+            {"Review the selected route and development directory. Technical details are optional.",new[]{"مسیر شبکه و پوشه پروژه را بررسی کنید. جزئیات فنی اختیاری است.","Prüfen Sie Netzwerkroute und Projektordner. Technische Details sind optional."}},
+            {"Network route",new[]{"مسیر شبکه","Netzwerkroute"}},
+            {"Route",new[]{"مسیر","Route"}},
+            {"Advanced settings",new[]{"تنظیمات پیشرفته","Erweiterte Einstellungen"}},
+            {"HTTP proxy",new[]{"پروکسی HTTP","HTTP-Proxy"}},
+            {"Project",new[]{"پروژه","Projekt"}},
+            {"Diagnostic details",new[]{"جزئیات عیب‌یابی","Diagnosedetails"}},
+            {"Show advanced settings",new[]{"نمایش تنظیمات پیشرفته","Erweiterte Einstellungen anzeigen"}},
+            {"Hide advanced settings",new[]{"پنهان‌کردن تنظیمات پیشرفته","Erweiterte Einstellungen ausblenden"}},
+            {"Development clients",new[]{"ابزارهای توسعه","Entwicklungsclients"}},
+            {"Local installation is separate from sign-in and service access.",new[]{"نصب محلی، ورود به حساب و دسترسی به سرویس وضعیت‌های جداگانه‌اند.","Lokale Installation, Anmeldung und Dienstzugriff sind getrennte Zustände."}},
+            {"Select Codex",new[]{"انتخاب Codex","Codex auswählen"}},
+            {"Official setup",new[]{"راهنمای نصب رسمی","Offizielle Installation"}},
+            {"Select Claude Code",new[]{"انتخاب Claude Code","Claude Code auswählen"}},
+            {"Refresh local inventory",new[]{"بررسی مجدد ابزارها","Lokalen Bestand aktualisieren"}},
+            {"Device readiness",new[]{"آمادگی دستگاه","Gerätebereitschaft"}},
+            {"Inspect the device locally and copy a report without account information.",new[]{"بررسی محلی دستگاه و کپی گزارش بدون اطلاعات حساب.","Gerät lokal prüfen und Bericht ohne Kontodaten kopieren."}},
+            {"Create local report",new[]{"تهیه گزارش محلی","Lokalen Bericht erstellen"}},
+            {"Software updates",new[]{"به‌روزرسانی نرم‌افزار","Softwareupdates"}},
+            {"Only install a newer release after explicit approval and publisher verification.",new[]{"نصب نسخه جدید فقط پس از تأیید شما و اعتبارسنجی ناشر انجام می‌شود.","Neue Versionen nur nach Zustimmung und Herausgeberprüfung installieren."}},
+            {"Update",new[]{"به‌روزرسانی","Aktualisieren"}},
+            {"Check now",new[]{"بررسی نسخه جدید","Jetzt prüfen"}},
+            {"Open Store updates",new[]{"به‌روزرسانی از Store","Store-Updates öffnen"}},
+            {"Release notes",new[]{"یادداشت‌های انتشار","Versionshinweise"}},
+            {"Personalize the workspace. Preferences are saved only on request.",new[]{"محیط کار را شخصی‌سازی کنید. تنظیمات فقط با درخواست شما ذخیره می‌شوند.","Arbeitsumgebung anpassen. Einstellungen werden nur auf Wunsch gespeichert."}},
+            {"Appearance",new[]{"ظاهر","Darstellung"}},
+            {"Theme",new[]{"تم","Design"}},
+            {"Language",new[]{"زبان","Sprache"}},
+            {"Local preferences",new[]{"تنظیمات محلی","Lokale Einstellungen"}},
+            {"Privacy and diagnostics",new[]{"حریم خصوصی و عیب‌یابی","Datenschutz und Diagnose"}},
+            {"Automatic release checks",new[]{"بررسی خودکار نسخه جدید","Automatisch nach Updates suchen"}},
+            {"Checks release metadata only. No automatic installation.",new[]{"فقط اطلاعات انتشار بررسی می‌شود؛ نصب خودکار انجام نمی‌شود.","Prüft nur Veröffentlichungsdaten. Keine automatische Installation."}},
+            {"Dark",new[]{"تیره","Dunkel"}},
+            {"Light",new[]{"روشن","Hell"}},
+            {"System",new[]{"سیستم","System"}},
+            {"Manual",new[]{"دستی","Manuell"}},
+            {"Direct",new[]{"مستقیم","Direkt"}},
+            {"Installed",new[]{"نصب شده","Installiert"}},
+            {"sign-in and service access not verified",new[]{"ورود و دسترسی به سرویس تأیید نشده","Anmeldung und Dienstzugriff nicht geprüft"}},
+            {"Not found",new[]{"یافت نشد","Nicht gefunden"}},
+            {"review official setup",new[]{"راهنمای نصب رسمی را بررسی کنید","offizielle Installation prüfen"}},
+            {"Local sign-in configured",new[]{"ورود محلی پیکربندی شده","Lokale Anmeldung konfiguriert"}},
+            {"Local sign-in not confirmed",new[]{"ورود محلی تأیید نشده","Lokale Anmeldung nicht bestätigt"}},
+            {"Network checks passed",new[]{"آزمون شبکه موفق بود","Netzwerkprüfung bestanden"}},
+            {"Network readiness not confirmed",new[]{"آمادگی شبکه تأیید نشده","Netzwerkbereitschaft nicht bestätigt"}},
+            {"Desktop registration found",new[]{"ثبت نسخه Desktop یافت شد","Desktop-Registrierung gefunden"}},
+            {"Desktop registration not confirmed",new[]{"ثبت نسخه Desktop تأیید نشده","Desktop-Registrierung nicht bestätigt"}},
+            {"Model access not tested",new[]{"دسترسی به مدل آزمایش نشده","Modellzugriff nicht getestet"}},
+            {"HTTPS checks passed",new[]{"آزمون HTTPS موفق بود","HTTPS-Prüfung bestanden"}},
+            {"Local inventory unavailable.",new[]{"بررسی محلی در دسترس نیست.","Lokale Bestandsprüfung nicht verfügbar."}},
+            {"Could not open official setup documentation.",new[]{"بازکردن راهنمای رسمی نصب ممکن نبود.","Offizielle Installationsanleitung konnte nicht geöffnet werden."}},
+            {"Open Microsoft Store Library to manage package updates.",new[]{"برای مدیریت به‌روزرسانی، کتابخانه Microsoft Store را باز کنید.","Microsoft Store-Bibliothek für Updates öffnen."}},
+            {"Updates are managed by Microsoft Store.",new[]{"به‌روزرسانی‌ها توسط Microsoft Store مدیریت می‌شوند.","Updates werden vom Microsoft Store verwaltet."}},
+            {"Package identity unavailable; updates disabled.",new[]{"هویت بسته در دسترس نیست؛ به‌روزرسانی غیرفعال است.","Paketidentität unbekannt; Updates deaktiviert."}},
+            {"Update status not checked.",new[]{"وضعیت به‌روزرسانی بررسی نشده است.","Update-Status noch nicht geprüft."}},
+            {"Checking the official release channel...",new[]{"در حال بررسی کانال رسمی انتشار…","Offizieller Veröffentlichungskanal wird geprüft…"}},
+            {"No newer stable release found.",new[]{"نسخه پایدار جدیدتری یافت نشد.","Keine neuere stabile Version gefunden."}},
+            {"Version {0} is available. Signature checked before installation.",new[]{"نسخه {0} موجود است؛ امضا پیش از نصب بررسی می‌شود.","Version {0} ist verfügbar. Signaturprüfung vor der Installation."}},
+            {"Version {0} found. Installation requires trusted publisher enrollment.",new[]{"نسخه {0} یافت شد؛ نصب نیازمند ثبت ناشر معتبر است.","Version {0} gefunden. Installation erfordert einen vertrauenswürdigen Herausgeber."}},
+            {"Verifying and installing update...",new[]{"در حال اعتبارسنجی و نصب به‌روزرسانی…","Update wird geprüft und installiert…"}},
+            {"Update check unavailable. Use Check now to try again.",new[]{"بررسی به‌روزرسانی ممکن نیست؛ دوباره به‌صورت دستی بررسی کنید.","Update-Prüfung nicht verfügbar. Erneut manuell prüfen."}},
+            {"Tool changed.",new[]{"ابزار تغییر کرد.","Client gewechselt."}},
+            {"Route changed.",new[]{"مسیر تغییر کرد.","Route geändert."}},
+            {"Proxy changed.",new[]{"پروکسی تغییر کرد.","Proxy geändert."}},
+            {"Project changed.",new[]{"پروژه تغییر کرد.","Projekt geändert."}},
+            {"Cancelled.",new[]{"لغو شد.","Abgebrochen."}},
+            {"Check expired. Verify again.",new[]{"اعتبار بررسی پایان یافت؛ دوباره بررسی کنید.","Prüfung abgelaufen. Erneut prüfen."}},
+            {"Connection not verified",new[]{"اتصال تأیید نشده","Verbindung nicht bestätigt"}},
+            {"Not verified",new[]{"تأیید نشده","Nicht bestätigt"}},
+            {"Checks completed",new[]{"بررسی‌ها انجام شد","Prüfungen abgeschlossen"}},
+            {"Network or power state changed. Recheck.",new[]{"وضعیت شبکه یا برق تغییر کرد؛ دوباره بررسی کنید.","Netzwerk- oder Energiezustand geändert. Erneut prüfen."}},
+            {"Checking configured route...",new[]{"در حال بررسی مسیر انتخاب‌شده…","Gewählte Route wird geprüft…"}},
+            {"1 / 6   Locate installed tool",new[]{"۱ / ۶   شناسایی ابزار نصب‌شده","1 / 6   Installierten Client suchen"}},
+            {"2 / 6   Check selected network route",new[]{"۲ / ۶   بررسی مسیر شبکه","2 / 6   Netzwerkroute prüfen"}},
+            {"3 / 6   Verify client startup",new[]{"۳ / ۶   بررسی اجرای ابزار","3 / 6   Clientstart prüfen"}},
+            {"4 / 6   Check local authentication",new[]{"۴ / ۶   بررسی ورود محلی","4 / 6   Lokale Anmeldung prüfen"}},
+            {"5 / 6   Provider diagnostics and route recheck",new[]{"۵ / ۶   عیب‌یابی سرویس و بررسی مجدد مسیر","5 / 6   Dienstdiagnose und Routenprüfung"}},
+            {"6 / 6   Checks finished - review status",new[]{"۶ / ۶   پایان بررسی؛ وضعیت را مرور کنید","6 / 6   Prüfungen beendet – Status prüfen"}},
+            {"Client installation not found; no network check was performed.",new[]{"نصب ابزار یافت نشد؛ شبکه بررسی نشد.","Client nicht gefunden; keine Netzwerkprüfung durchgeführt."}},
+            {"Client discovery failed",new[]{"شناسایی ابزار ناموفق","Clientsuche fehlgeschlagen"}},
+            {"Endpoint check stopped",new[]{"بررسی سرویس متوقف شد","Endpunktprüfung gestoppt"}},
+            {"Codex network checks passed.",new[]{"آزمون‌های شبکه Codex موفق بود.","Codex-Netzwerkprüfungen bestanden."}},
+            {"HTTPS reachable; tool network readiness not fully verified.",new[]{"HTTPS در دسترس است؛ آمادگی کامل شبکه ابزار تأیید نشده.","HTTPS erreichbar; Client-Netzwerkbereitschaft nicht vollständig bestätigt."}},
+            {"Local auth configured.",new[]{"ورود محلی پیکربندی شده است.","Lokale Anmeldung konfiguriert."}},
+            {"Auth not confirmed.",new[]{"ورود تأیید نشده است.","Anmeldung nicht bestätigt."}},
+            {"No model request was sent.",new[]{"درخواستی به مدل ارسال نشد.","Keine Modellanfrage gesendet."}},
+            {"Check cancelled or invalidated. Verify again.",new[]{"بررسی لغو یا نامعتبر شد؛ دوباره بررسی کنید.","Prüfung abgebrochen oder ungültig. Erneut prüfen."}},
+            {"Cancelled",new[]{"لغو شد","Abgebrochen"}},
+            {"Check failed. Verify the selected route and tool.",new[]{"بررسی ناموفق بود؛ مسیر و ابزار را بررسی کنید.","Prüfung fehlgeschlagen. Route und Client prüfen."}},
+            {"Check failed",new[]{"بررسی ناموفق","Prüfung fehlgeschlagen"}},
+            {"Inspecting local client installations...",new[]{"در حال بررسی نصب ابزارها…","Lokale Clientinstallationen werden geprüft…"}},
+            {"Local inventory completed. No model requests or provider network checks.",new[]{"بررسی محلی کامل شد؛ هیچ درخواست مدل یا بررسی شبکه سرویس انجام نشد.","Lokale Prüfung abgeschlossen. Keine Modellanfragen oder Dienstnetzwerkprüfungen."}},
+            {"Local inventory cancelled.",new[]{"بررسی محلی لغو شد.","Lokale Prüfung abgebrochen."}},
+            {"Copy report",new[]{"کپی گزارش","Bericht kopieren"}},
+            {"Close",new[]{"بستن","Schließen"}},
+            {"Copied",new[]{"کپی شد","Kopiert"}},
+            {"Clipboard unavailable",new[]{"حافظه موقت در دسترس نیست","Zwischenablage nicht verfügbar"}},
+            {"Preparing an explicitly approved software update...",new[]{"آماده‌سازی به‌روزرسانی تأییدشده…","Bestätigtes Softwareupdate wird vorbereitet…"}},
+            {"Preferences restored. Check the current connection before launching.",new[]{"تنظیمات بازیابی شد؛ پیش از اجرا اتصال را بررسی کنید.","Einstellungen wiederhergestellt. Verbindung vor dem Start prüfen."}},
+            {"Saved preferences unreadable. Review current settings; no automatic launch.",new[]{"تنظیمات ذخیره‌شده خوانا نیست؛ تنظیمات فعلی را بررسی کنید.","Gespeicherte Einstellungen nicht lesbar. Aktuelle Einstellungen prüfen; kein automatischer Start."}},
+            {"Desktop verification expired or unavailable.",new[]{"اعتبار بررسی Desktop پایان یافته یا در دسترس نیست.","Desktop-Prüfung abgelaufen oder nicht verfügbar."}},
+            {"Desktop verification expired. Recheck.",new[]{"اعتبار بررسی Desktop پایان یافته؛ دوباره بررسی کنید.","Desktop-Prüfung abgelaufen. Erneut prüfen."}},
+            {"Windows accepted Desktop activation. Actual Desktop connection remains unverified.",new[]{"ویندوز اجرای Desktop را پذیرفت؛ اتصال واقعی هنوز تأیید نشده.","Windows hat den Desktop-Start akzeptiert; Verbindung nicht bestätigt."}},
+            {"Desktop activation failed. Use the official Start menu.",new[]{"اجرای Desktop ناموفق بود؛ از منوی Start استفاده کنید.","Desktop-Start fehlgeschlagen. Offizielles Startmenü verwenden."}},
+            {"Network changed. Verify again.",new[]{"شبکه تغییر کرد؛ دوباره بررسی کنید.","Netzwerk geändert. Erneut prüfen."}},
+            {"CLI could not be started. Verify again.",new[]{"اجرای CLI ممکن نبود؛ دوباره بررسی کنید.","CLI konnte nicht gestartet werden. Erneut prüfen."}},
+            {"CLI process started. Actual account and model status are shown by the official client.",new[]{"ابزار اجرا شد؛ وضعیت حساب و مدل در خود ابزار رسمی نمایش داده می‌شود.","CLI gestartet. Konto- und Modellstatus zeigt der offizielle Client."}},
+            {"Installed version {0}",new[]{"نسخه نصب‌شده {0}","Installierte Version {0}"}},
+            {"Download and verify version {0}? The current version will be retained.",new[]{"نسخه {0} دریافت و اعتبارسنجی شود؟ نسخه فعلی حفظ می‌شود.","Version {0} herunterladen und prüfen? Die aktuelle Version bleibt erhalten."}},
+            {"VAUMIS update",new[]{"به‌روزرسانی VAUMIS","VAUMIS-Update"}},
+            {"Signature and integrity verified. Activate this update? Existing client sessions will not be stopped.",new[]{"امضا و یکپارچگی تأیید شد. نسخه جدید فعال شود؟ نشست‌های فعلی متوقف نمی‌شوند.","Signatur und Integrität geprüft. Update aktivieren? Laufende Sitzungen bleiben erhalten."}},
+            {"Windows opens the registered Codex app using its own network settings. The launcher cannot verify Desktop proxy inheritance, login or connection. Existing sessions are not restarted. Open the app?",new[]{"ویندوز Codex را با تنظیمات شبکه خود باز می‌کند. لانچر نمی‌تواند پروکسی، ورود یا اتصال Desktop را تأیید کند. نشست‌های فعلی بازنشانی نمی‌شوند. برنامه باز شود؟","Windows öffnet Codex mit eigenen Netzwerkeinstellungen. Proxyübernahme, Anmeldung und Verbindung sind nicht bestätigt. Laufende Sitzungen bleiben erhalten. App öffnen?"}},
+            {"Unconfirmed readiness",new[]{"آمادگی تأیید نشده","Bereitschaft nicht bestätigt"}},
+            {"Required checks are not confirmed. Open the official CLI for manual troubleshooting only?",new[]{"بررسی‌های لازم تأیید نشده‌اند. ابزار رسمی فقط برای عیب‌یابی دستی باز شود؟","Erforderliche Prüfungen nicht bestätigt. Offiziellen CLI nur zur manuellen Diagnose öffnen?"}},
+            {"Preferences saved.",new[]{"تنظیمات ذخیره شد.","Einstellungen gespeichert."}},
+            {"Preferences deleted.",new[]{"تنظیمات ذخیره‌شده حذف شد.","Einstellungen gelöscht."}},
+            {"Could not save preferences.",new[]{"ذخیره تنظیمات ممکن نبود.","Einstellungen konnten nicht gespeichert werden."}},
+            {"Could not delete preferences.",new[]{"حذف تنظیمات ممکن نبود.","Einstellungen konnten nicht gelöscht werden."}},
+        };
+        internal static string Translate(string code,string text)
+        {
+            if(code=="en"||!Supported(code)||String.IsNullOrEmpty(text))return text;
+            string exact=Lookup(code,text);
+            if(exact!=text)return exact;
+            foreach(string key in new[]{"Unsigned preview available: {0}","Installed version {0}","Version {0} is available. Signature checked before installation.","Version {0} found. Installation requires trusted publisher enrollment."})
+            {
+                string pattern="\\A"+Regex.Escape(key).Replace("\\{0}",@"([0-9]+\.[0-9]+\.[0-9]+)")+"\\z";
+                Match m=Regex.Match(text,pattern);
+                if(m.Success)return String.Format(Lookup(code,key),m.Groups[1].Value);
+            }
+            if(text.Contains(" • "))
+            {
+                string[] parts=text.Split(new[]{" • "},StringSplitOptions.None);
+                for(int i=0;i<parts.Length;i++)
+                {
+                    if(parts[i].EndsWith(" route",StringComparison.Ordinal))
+                        parts[i]=Translate(code,parts[i].Substring(0,parts[i].Length-6))+" "+Translate(code,"Route");
+                    else parts[i]=Translate(code,parts[i]);
+                }
+                return String.Join(" • ",parts);
+            }
+            if(text.EndsWith("No model request was sent.",StringComparison.Ordinal))
+            {
+                var result=text;
+                foreach(string key in new[]{"Codex network checks passed.","HTTPS reachable; tool network readiness not fully verified.","Local auth configured.","Auth not confirmed.","No model request was sent."})
+                    result=result.Replace(key,Lookup(code,key));
+                return result;
+            }
+            return text; // preserve technical text verbatim
+        }
+        internal static string Format(string code,string key,params object[] args){return String.Format(Translate(code,key),args);}
+    }
+}

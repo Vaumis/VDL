@@ -1,0 +1,35 @@
+name: Route-session offline tests
+on:
+  push:
+    paths:
+      - 'src/core/RouteSessionGuard.cs'
+      - 'tests/RouteSessionGuardTests.cs'
+      - '.github/workflows/route-session-ci.yml'
+  pull_request:
+    paths:
+      - 'src/core/**'
+      - 'tests/RouteSessionGuardTests.cs'
+      - '.github/workflows/route-session-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  route-session-tests:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Compile isolated test harness
+        shell: powershell
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (!(Test-Path -LiteralPath $csc)) { throw 'Compiler unavailable' }
+          $core = (Resolve-Path -LiteralPath 'src\core\RouteSessionGuard.cs').Path
+          $tests = (Resolve-Path -LiteralPath 'tests\RouteSessionGuardTests.cs').Path
+          $out = Join-Path $env:RUNNER_TEMP 'RouteSessionTests.exe'
+          & $csc /nologo /target:exe /warnaserror+ "/out:$out" $core $tests
+          if ($LASTEXITCODE -ne 0) { throw 'Compile failed' }
+          & $out
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }

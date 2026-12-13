@@ -1,0 +1,5 @@
+# Device feedback: HTTPS transport issue
+
+Reported during the first real Windows preview test: executable and UI opened, CLI path and system proxy resolved, but old HttpWebRequest probe reported transport failure. A separate Windows curl HEAD request through the selected proxy returned HTTP 200 / exit 0. Root cause in HttpWebRequest is not established; the new probe uses the Windows system curl executable and preserves normal TLS verification. It disables curlrc and redirects, fixes the selected route, requires successful CONNECT for proxy mode and classifies numeric exit/status codes without logging raw response headers or error text. Missing system curl is an explicit failure, not an automatic fallback. Test locally again; synthetic CONNECT rejection tests do not establish live service readiness. No personal paths, proxy address from user logs or screenshot are published.
+
+UI feedback: owner-drawn combo item surfaces, transparent label backgrounds and corrected ampersand mnemonic. Full native title bar/disabled-control styling and visual testing remain pending.

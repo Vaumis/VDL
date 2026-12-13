@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>VAUMIS Dev Launcher — Launch Mark</title>
+  <desc>Independent vector mark: folded coding bracket and ascending launch arrow, in VAUMIS silver and turquoise.</desc>
+  <defs>
+    <linearGradient id="silverTop" gradientUnits="userSpaceOnUse" x1="48" y1="70" x2="99" y2="130">
+      <stop offset="0" stop-color="#a2adba"/><stop offset="0.36" stop-color="#f3f5f8"/><stop offset="1" stop-color="#647687"/>
+    </linearGradient>
+    <linearGradient id="silverBottom" gradientUnits="userSpaceOnUse" x1="52" y1="124" x2="101" y2="189">
+      <stop offset="0" stop-color="#485867"/><stop offset="0.48" stop-color="#a5b1bf"/><stop offset="1" stop-color="#e5e9ef"/>
+    </linearGradient>
+    <linearGradient id="launch" gradientUnits="userSpaceOnUse" x1="107" y1="180" x2="207" y2="63">
+      <stop offset="0" stop-color="#008896"/><stop offset="0.6" stop-color="#00b8c8"/><stop offset="1" stop-color="#32e7ed"/>
+    </linearGradient>
+    <linearGradient id="facet" gradientUnits="userSpaceOnUse" x1="170" y1="102" x2="216" y2="137">
+      <stop offset="0" stop-color="#0a8796"/><stop offset="1" stop-color="#005a69"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="#495661"/>
+  <rect x="15" y="15" width="226" height="226" rx="45" fill="#1b222a"/>
+  <polygon points="38,128 96,70 118,92 82,128" fill="url(#silverTop)"/>
+  <polygon points="38,128 82,128 118,164 96,186" fill="url(#silverBottom)"/>
+  <polygon points="103,167 175,95 145,95 145,64 216,64 216,135 185,135 185,117 125,177" fill="url(#launch)"/>
+  <polygon points="185,117 216,86 216,135 185,135" fill="url(#facet)"/>
+</svg>
