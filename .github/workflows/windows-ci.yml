@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - release/2.4.46-preview
     paths:
       - 'src/**'
       - 'assets/**'
@@ -157,3 +158,69 @@ jobs:
             dist/VAUMIS-Dev-Launcher.exe
           if-no-files-found: error
           retention-days: 7
+
+  publish-2-4-46-preview:
+    # One owner-authorized preview only. Never publish from pull_request,
+    # main, other branches or manual dispatch. No write token in build job.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.46-preview' && github.repository == 'Vaumis/vaumis-dev-launcher'
+    needs: validate
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-2-4-46-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned-development-build
+          path: verified-build
+      - name: Verify and publish the exact successful unsigned preview
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v2.4.46-preview'
+          $expected = @('BUILD-MANIFEST.json','Device-Readiness.ps1','Install-Preview.ps1','SHA256SUMS.txt','VAUMIS-Dev-Launcher.exe')
+          $actual = @(Get-ChildItem -LiteralPath verified-build -Force | Select-Object -ExpandProperty Name)
+          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) { throw 'Unexpected release inventory' }
+          $manifest = Get-Content -LiteralPath verified-build/BUILD-MANIFEST.json -Raw | ConvertFrom-Json
+          $exe = Get-Item -LiteralPath verified-build/VAUMIS-Dev-Launcher.exe
+          $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifest.version -ne '2.4.46' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.46.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
+          if ((Get-Content -LiteralPath verified-build/SHA256SUMS.txt -Raw).Trim() -ne "$hash  VAUMIS-Dev-Launcher.exe") { throw 'Checksum inventory mismatch' }
+          # Do not replace an existing tag or release, including a draft.
+          $existing = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify tag availability' }
+          if ($existing) { throw 'Release tag already exists; refusing overwrite' }
+          $releases = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify release availability' }
+          if ($releases -contains $tag) { throw 'Release already exists; refusing overwrite' }
+          $zip = 'VDL-2.4.46.zip'
+          Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath verified-build | Select-Object -ExpandProperty FullName) -DestinationPath $zip
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zipHash  $zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          $notes = @"
+          ## Development preview / نسخه آزمایشی
+          - VDL is the new display name across the app, 16 languages, shortcuts and Store metadata.
+          - Claude CLI readiness recovery after natural expiry and corrected final retry classification.
+          - Frameless four-color vector arrow on a lighter matte slate-teal tile; matching Windows icon and sidebar mark.
+          - Geometric VDL wordmark in mint on dark slate and deep teal on light cream; coordinated dark palette.
+          - Codex background readiness recovery on the same route; existing official sessions are not terminated.
+          - Exact source: $env:GITHUB_SHA
+          - Windows validation run: $env:GITHUB_RUN_ID
+          - ZIP SHA-256: $zipHash
+          - EXE SHA-256: $hash
+
+          نسخه آزمایشی VDL با آیکون چهاررنگ بدون قاب، پس زمینه روشن تر خاکستری متمایل به سبز و تایپوگرافی جدید. اصلاحات اتصال نسخه قبلی حفظ شده اند.
+          آزمون‌های آفلاین ویندوز انجام شده‌اند؛ اتصال واقعی همه ابزارها، پذیرش روی دستگاه کاربر و امضای ناشر هنوز تأیید نشده‌اند.
+          Unsigned preview, not stable. Live provider and real-device acceptance remain outstanding. Do not bypass Windows security warnings.
+          "@
+          [IO.File]::WriteAllText((Join-Path (Get-Location).Path 'release-notes.md'),$notes,(New-Object System.Text.UTF8Encoding($false)))
+          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --prerelease --latest=false --title 'VDL 2.4.46 Preview' --notes-file release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          gh release view $tag --json tagName,isPrerelease,isDraft,url,assets
+          if ($LASTEXITCODE -ne 0) { throw 'Release verification failed' }
