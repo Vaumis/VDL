@@ -3637,7 +3637,7 @@ namespace VaumisDevLauncher
             catch(Exception){if(!own.IsCancellationRequested&&!closing)Write("[desktop] Automatic network recheck failed.");}
             finally
             {
-                if(!closing&&!own.IsCancellationRequested&&desktopVerifiedRoute==prior&&!renewed)
+                if(!closing&&!own.IsCancellationRequested&&desktopVerifiedRoute==prior&&!renewed&&desktopGuard.TryRevoke(recovering?recoveryGeneration:lease))
                 {
                     if(managedCliPreview&&transient&&!codexDesktopMonitoringStopped)ScheduleDesktopRecovery(failure);
                     else {LoseDesktopReadiness(failure,"warning");Write("[desktop] Automatic recheck not confirmed; launch locked until explicit recheck. The official app was not restarted or terminated.");}
