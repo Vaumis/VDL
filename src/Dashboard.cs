@@ -1331,7 +1331,7 @@ namespace VaumisDevLauncher
         }
         private void OpenPreviewEvidence()
         {
-            string url=PreviewFresh()?previewNotice.EvidencePage:"https://github.com/Vaumis/vaumis-dev-launcher/blob/develop/route-session-guard/docs/BUILD-EVIDENCE.md";
+            string url=PreviewFresh()?previewNotice.EvidencePage:"https://github.com/Vaumis/VDL/blob/develop/route-session-guard/docs/BUILD-EVIDENCE.md";
             try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch(Exception){updateFailure="Could not open official release page.";RenderUpdate();}
         }
         private static DateTime NextUpdateCheck(DateTime now,bool enabled,bool available,bool failed)
@@ -1413,7 +1413,7 @@ namespace VaumisDevLauncher
         private void OpenProjectPage()
         {
             // Fixed destination only. No download, installation or update runs automatically.
-            try { Process.Start(new ProcessStartInfo("https://github.com/Vaumis/vaumis-dev-launcher/releases") { UseShellExecute = true }); }
+            try { Process.Start(new ProcessStartInfo("https://github.com/Vaumis/VDL/releases") { UseShellExecute = true }); }
             catch (Exception) { Write("Could not open project releases in the browser."); }
         }
         private void Stage(int value, string description,ClientCheck owner=null)

@@ -54,3 +54,20 @@ for size in (16,32,48,256):
     assert any(r<110 and g>155 and b<160 and a>=96 for r,g,b,a in colors)
 assert SIZES==(16,20,24,32,40,48,64,128,256)
 print("PASS: frameless blue-charcoal four-color icon raster regression")
+
+# Release regression: Windows PowerShell 5.1 can decode BOM-less generated scripts
+# using a legacy code page. The publishing step must use pwsh and preserve Persian.
+publish = windows_ci.split("  publish-2-4-50-preview:", 1)[1]
+assert "shell: pwsh" in publish and "shell: powershell" not in publish
+assert "\u0646\u0633\u062e\u0647 \u0622\u0632\u0645\u0627\u06cc\u0634\u06cc" in publish
+assert not any(c in publish for c in ("\u00d8", "\u00d9", "\u00db", "\ufffd"))
+assert "github.repository_id == '1482155174'" in publish
+assert "github.ref == 'refs/heads/release/2.4.50-preview'" in publish and "github.event_name == 'push'" in publish
+assert "needs: validate" in publish and "contents: write" in publish
+assert "--draft --prerelease --latest=false" in publish
+assert publish.index("gh release download") < publish.index("gh release edit")
+assert "Release tag already exists; refusing overwrite" in publish
+assert "Published tag commit mismatch" in publish
+for path in ("src/core/PreviewNotice.cs", "src/core/ReleaseUpdate.cs", "src/Dashboard.cs"):
+    assert "Vaumis/vaumis-dev-launcher" not in (root/path).read_text(encoding="utf-8-sig"), path
+print("PASS: canonical repository URLs and guarded UTF-8 draft publication")

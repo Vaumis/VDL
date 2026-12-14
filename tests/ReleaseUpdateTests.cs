@@ -11,9 +11,11 @@ internal static class ReleaseUpdateTests
     }
     private static int Main()
     {
-        string pin=new string('a',64), url="https://github.com/Vaumis/vaumis-dev-launcher/releases/download/v2.5.0/VAUMIS-Dev-Launcher.exe";
+        string pin=new string('a',64), url="https://github.com/Vaumis/VDL/releases/download/v2.5.0/VAUMIS-Dev-Launcher.exe";
         string json=Json("v2.5.0",url,"sha256:"+pin,"1024",false);
         var old=new Version(2,4,0,0);
+        Check(ReleaseUpdate.Api=="https://api.github.com/repos/Vaumis/VDL/releases/latest","canonical release API after repository rename");
+        Reject(delegate{ReleaseUpdate.Parse(Json("v2.5.0",url.Replace("/VDL/","/vaumis-dev-launcher/"),"sha256:"+pin,"1024",false),old);});
         var next=ReleaseUpdate.Parse(json,old);
         Check(next.Version==new Version(2,5,0,0)&&next.Digest==pin&&next.Size==1024,"valid stable candidate");
         Check(ReleaseUpdate.Parse(json,new Version(2,5,0,0))==null,"equal version not update");

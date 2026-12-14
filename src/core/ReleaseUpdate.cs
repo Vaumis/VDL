@@ -22,8 +22,8 @@ namespace VaumisDevLauncher
 
     internal static class ReleaseUpdate
     {
-        internal const string Api = "https://api.github.com/repos/Vaumis/vaumis-dev-launcher/releases/latest";
-        private const string Prefix = "https://github.com/Vaumis/vaumis-dev-launcher/releases/download/";
+        internal const string Api = "https://api.github.com/repos/Vaumis/VDL/releases/latest";
+        private const string Prefix = "https://github.com/Vaumis/VDL/releases/download/";
         internal const string FileName = "VAUMIS-Dev-Launcher.exe";
         internal const long MaxAsset = 64L*1024*1024;
         // Independently enrolled SHA-256 of the publisher certificate. Empty in previews.

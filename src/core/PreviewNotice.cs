@@ -7,8 +7,8 @@ namespace VaumisDevLauncher
 {
     internal sealed class PreviewNotice
     {
-        internal const string Endpoint="https://raw.githubusercontent.com/Vaumis/vaumis-dev-launcher/develop/route-session-guard/docs/public-preview-channel.json";
-        private const string Repo="https://github.com/Vaumis/vaumis-dev-launcher";
+        internal const string Endpoint="https://raw.githubusercontent.com/Vaumis/VDL/develop/route-session-guard/docs/public-preview-channel.json";
+        private const string Repo="https://github.com/Vaumis/VDL";
         internal readonly Version Version;
         internal readonly string Digest, Commit;
         internal readonly long Run, Artifact, Release;
