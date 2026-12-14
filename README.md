@@ -7,7 +7,7 @@ A Windows companion for the official **Codex** and **Claude Code** clients. It c
 ## Download
 
 - [Public preview releases](https://github.com/Vaumis/VDL/releases): download the versioned ZIP under **Assets**, not an automatically generated source archive.
-- Latest verified public preview at this revision: [2.4.49](https://github.com/Vaumis/VDL/releases/tag/v2.4.49-preview). Candidate 2.4.50 is not a public release until its own publication and asset verification succeed.
+- Latest verified public preview: [2.4.50](https://github.com/Vaumis/VDL/releases/tag/v2.4.50-preview) · [VDL-2.4.50.zip](https://github.com/Vaumis/VDL/releases/download/v2.4.50-preview/VDL-2.4.50.zip) · [successful validation and publication](https://github.com/Vaumis/VDL/actions/runs/49300588020).
 - Verify both package and executable hashes using the release notes; checksums do not authenticate the publisher. Never disable Windows security protections.
 
 ## Quick start
