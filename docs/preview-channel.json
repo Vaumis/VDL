@@ -1,9 +1,9 @@
 {
   "channel": "unsigned-preview",
-  "version": "2.4.49",
-  "source_commit": "bc472b258406743f0eadae0144454f221846dbf7",
-  "run_id": 49160704438,
-  "sha256": "55712f987e7411efa4bb085a1e1c86324f95787cab11446142526753c502fd1f",
-  "artifact_id": 16696480422,
-  "expires_utc": "2026-12-20T20:40:55Z"
+  "version": "2.4.50",
+  "source_commit": "0f8b5d082226fbacdadae826ff5512749a77f6d7",
+  "run_id": 49300588020,
+  "sha256": "87395b0a01251e75118d5eee9007d2409adc57b9fcb81a073f19942919e36590",
+  "artifact_id": 16760111712,
+  "expires_utc": "2026-12-21T13:49:12Z"
 }
