@@ -6,14 +6,14 @@ Independent open-source connectivity diagnostics and launcher for the official C
 
 ## Download the public preview
 
-- [Releases](https://github.com/Vaumis/VDL/releases) · [2.4.49 preview](https://github.com/Vaumis/VDL/releases/tag/v2.4.49-preview)
-- Download the versioned **VDL-2.4.49.zip** package under Assets, not the automatically generated Source code archives.
+- [Releases](https://github.com/Vaumis/VDL/releases) · [2.4.50 preview](https://github.com/Vaumis/VDL/releases/tag/v2.4.50-preview)
+- Download the versioned [**VDL-2.4.50.zip**](https://github.com/Vaumis/VDL/releases/download/v2.4.50-preview/VDL-2.4.50.zip) package under Assets, not the automatically generated Source code archives.
 - Compare the ZIP SHA-256 with the value in release notes and the separate checksum file. Verify the executable hash after extraction. A checksum verifies integrity, not the publisher.
 - The public preview is **unsigned and not stable**. Do not disable Windows security protections. Live account/model access, device acceptance and publisher signing remain outstanding.
 
 ## Source and development status
 
-The default branch historically contained only the bootstrap files. The source of the last verified public build is [tag v2.4.49-preview](https://github.com/Vaumis/VDL/tree/v2.4.49-preview); its [Windows validation and publication](https://github.com/Vaumis/VDL/actions/runs/49160704438) succeeded. The consolidated preview source and release-pipeline repair are under review in [PR #17](https://github.com/Vaumis/VDL/pull/17). Do not confuse a development branch or preview with a production-stable release.
+The default branch historically contained only the bootstrap files. The source of the last verified public build is [tag v2.4.50-preview](https://github.com/Vaumis/VDL/tree/v2.4.50-preview); its [Windows validation and publication](https://github.com/Vaumis/VDL/actions/runs/49300588020) succeeded. The consolidated preview source and release-pipeline repair are under review in [PR #17](https://github.com/Vaumis/VDL/pull/17). Do not confuse a development branch or preview with a production-stable release.
 
 ## دریافت نسخه آزمایشی
 
