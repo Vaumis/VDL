@@ -489,6 +489,13 @@ namespace VaumisDevLauncher
             string url=PreviewFresh()?previewNotice.EvidencePage:"https://github.com/Vaumis/vaumis-dev-launcher/blob/develop/route-session-guard/docs/BUILD-EVIDENCE.md";
             try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch(Exception){updateFailure="Could not open official release page.";RenderUpdate();}
         }
+        // Metadata checks only: keep availability fresh and retry transient failures at a bounded interval.
+        private static DateTime NextUpdateCheck(DateTime now,bool enabled,bool available,bool failed)
+        {
+            if(!enabled)return DateTime.MaxValue;
+            if(failed)return now.AddMinutes(15);
+            return available?now.AddMinutes(25):now.AddHours(12);
+        }
         private async void CheckUpdates()
         {
             if(closing||updateCheck!=null||updating||packageChannel!=PackageChannel.Standalone)return;
@@ -519,10 +526,10 @@ namespace VaumisDevLauncher
                     updates.Result(null,false);
                 }
                 previewCheckedUtc=DateTime.UtcNow;
-                nextAutomaticCheck=autoUpdates.Checked?(previewNotice!=null?DateTime.UtcNow.AddMinutes(25):DateTime.UtcNow.AddHours(12)):DateTime.MaxValue;
+                nextAutomaticCheck=NextUpdateCheck(DateTime.UtcNow,autoUpdates.Checked,previewNotice!=null||updates.State==UpdateState.Available,false);
             }
             catch(OperationCanceledException){if(generation==updateGeneration){updates.Reset();previewSummary="";updateFailure="Cancelled";}}
-            catch(Exception ex){if(generation==updateGeneration){updates.Failure();previewNotice=null;previewCheckedUtc=DateTime.UtcNow;previewSummary="Update check unavailable. Use Check now to try again.";updateFailure=ex is InvalidOperationException||ex is ArgumentException||ex is FormatException?ex.Message:"Update diagnostic: "+ex.GetType().Name;}}
+            catch(Exception ex){if(generation==updateGeneration){updates.Failure();previewNotice=null;previewCheckedUtc=DateTime.UtcNow;previewSummary="Update check unavailable. Use Check now to try again.";updateFailure=ex is InvalidOperationException||ex is ArgumentException||ex is FormatException?ex.Message:"Update diagnostic: "+ex.GetType().Name;nextAutomaticCheck=NextUpdateCheck(DateTime.UtcNow,autoUpdates.Checked,false,true);}}
             finally
             {
                 updateCheck=null;own.Dispose();
@@ -820,6 +827,11 @@ namespace VaumisDevLauncher
         }
         internal static bool OfflineSmokeTest()
         {
+            var now=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
+            if(NextUpdateCheck(now,false,true,true)!=DateTime.MaxValue||
+                NextUpdateCheck(now,true,true,false)!=now.AddMinutes(25)||
+                NextUpdateCheck(now,true,false,false)!=now.AddHours(12)||
+                NextUpdateCheck(now,true,false,true)!=now.AddMinutes(15))return false;
             using (Dashboard d = new Dashboard(true))
             {
                 d.PerformLayout();
