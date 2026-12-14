@@ -38,12 +38,32 @@ if ($CreateShortcut) {
     $tempLink = Join-Path $ShortcutDirectory ('VAUMIS-' + [guid]::NewGuid().ToString('N') + '.lnk')
     $shell = New-Object -ComObject WScript.Shell
     try {
+        if (Test-Path -LiteralPath $link) {
+            $existing = $shell.CreateShortcut($link)
+            try {
+                $oldTarget = $existing.TargetPath
+                if ([string]::IsNullOrWhiteSpace($oldTarget) -or ![IO.Path]::IsPathRooted($oldTarget)) { throw 'Existing shortcut is not managed by VAUMIS' }
+                $oldFull = [IO.Path]::GetFullPath($oldTarget)
+                $oldVersion = [IO.Path]::GetDirectoryName($oldFull)
+                if ([IO.Path]::GetFileName($oldFull) -ne 'VAUMIS-Dev-Launcher.exe' -or
+                    [IO.Path]::GetFileName($oldVersion) -notmatch '^[0-9a-fA-F]{64}$' -or
+                    [IO.Path]::GetDirectoryName($oldVersion).TrimEnd('\') -ne $root.TrimEnd('\')) { throw 'Existing shortcut points outside managed installation' }
+            } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($existing) }
+        }
         $shortcut = $shell.CreateShortcut($tempLink)
         $shortcut.TargetPath = $target
         $shortcut.WorkingDirectory = $version
         $shortcut.IconLocation = "$target,0"
         $shortcut.Description = 'VAUMIS Dev Launcher (unsigned development preview)'
         $shortcut.Save()
+        $saved = $shell.CreateShortcut($tempLink)
+        try {
+            $icon = $saved.IconLocation
+            $comma = $icon.LastIndexOf(',')
+            if ($saved.TargetPath -ne $target -or $comma -le 0 -or
+                $icon.Substring(0,$comma).Trim().Trim('"') -ne $target -or
+                $icon.Substring($comma+1).Trim() -ne '0') { throw 'Shortcut target or icon verification failed' }
+        } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($saved) }
         if (Test-Path -LiteralPath $link) {
             # Windows PowerShell can coerce a null string argument to an empty path.
             $backup = Join-Path $ShortcutDirectory ('VAUMIS-' + [guid]::NewGuid().ToString('N') + '.backup.lnk')

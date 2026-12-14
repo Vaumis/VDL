@@ -15,6 +15,7 @@ namespace VaumisDevLauncher
     {
         internal int ExitCode = -1;
         internal string Output = "";
+        internal string StandardOutput; // null only for older synthetic fixtures or no captured stream
         internal bool TimedOut;
         internal bool OutputComplete;
     }
@@ -127,6 +128,7 @@ namespace VaumisDevLauncher
                 lock (gate)
                 {
                     return new ProbeResult { ExitCode = exit,
+                        StandardOutput = stdout.ToString(),
                         Output = stdout.ToString() + (stdout.Length + stderr.Length < 24000 ? "\n" : "") + stderr.ToString(),
                         OutputComplete = complete && !truncated };
                 }
@@ -150,8 +152,27 @@ namespace VaumisDevLauncher
 
         // Independent interactive console: no diagnostic job and no inherited pipe handles.
         // Closing the launcher must not end the user's development session.
+        internal static bool IsConsoleControlExit(int exit)
+        {return unchecked((uint)exit)==0xC000013AU;}
+        internal static string DescribeInteractiveExit(int exit)
+        {
+            if(exit==0)return "normal exit";
+            if(IsConsoleControlExit(exit))return "Windows console control exit (0xC000013A); initiator unknown";
+            return "nonzero exit";
+        }
         internal static int StartInteractive(ProcessStartInfo psi)
         {
+            Task<int?> unused;
+            return StartInteractiveCore(psi,false,false,CancellationToken.None,out unused);
+        }
+        internal static int StartInteractiveObserved(ProcessStartInfo psi,out Task<int?> earlyExit)
+        {return StartInteractiveCore(psi,true,false,CancellationToken.None,out earlyExit);}
+        internal static int StartInteractiveTracked(ProcessStartInfo psi,CancellationToken token,out Task<int?> exit)
+        {return StartInteractiveCore(psi,true,true,token,out exit);}
+        private static int StartInteractiveCore(ProcessStartInfo psi,bool observe,bool trackLifetime,CancellationToken token,out Task<int?> earlyExit)
+        {
+            earlyExit=null;
+            token.ThrowIfCancellationRequested();
             if (psi == null || !Path.IsPathRooted(psi.FileName) || !File.Exists(psi.FileName))
                 throw new ArgumentException("Absolute executable required.");
             if (!Directory.Exists(psi.WorkingDirectory) || psi.UseShellExecute ||
@@ -164,8 +185,33 @@ namespace VaumisDevLauncher
                 env = EnvironmentBlock(psi);
                 var startup = new StartupInfo { Size = Marshal.SizeOf(typeof(StartupInfo)) };
                 // CREATE_NEW_CONSOLE | CREATE_UNICODE_ENVIRONMENT
-                Require(CreateInteractiveProcess(psi.FileName, new StringBuilder("\"" + psi.FileName + "\" " + psi.Arguments),
-                    IntPtr.Zero, IntPtr.Zero, false, 0x00000410, env, psi.WorkingDirectory, ref startup, out proc), "interactive console creation");
+                if(!CreateInteractiveProcess(psi.FileName, new StringBuilder("\"" + psi.FileName + "\" " + psi.Arguments),
+                    IntPtr.Zero, IntPtr.Zero, false, 0x00000410, env, psi.WorkingDirectory, ref startup, out proc))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(),"Interactive console creation failed.");
+                if(observe)
+                {
+                    // Observe this exact process handle, not a potentially reused PID.
+                    // Closing our observation handle never terminates an interactive session.
+                    IntPtr observed=proc.Process;
+                    earlyExit=Task.Factory.StartNew<int?>(delegate
+                    {
+                        try
+                        {
+                            uint wait;
+                            do
+                            {
+                                if(token.IsCancellationRequested)return null;
+                                wait=WaitForSingleObject(observed,trackLifetime?250U:2000U);
+                            }while(trackLifetime&&wait==258);
+                            if(wait==258)return null;
+                            Require(wait==0,"interactive start observation");
+                            uint exit;Require(GetExitCodeProcess(observed,out exit),"interactive exit status");
+                            return unchecked((int)exit);
+                        }
+                        finally{CloseHandle(observed);}
+                    },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
+                    proc.Process=IntPtr.Zero;
+                }
                 return checked((int)proc.Id);
             }
             finally

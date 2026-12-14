@@ -56,6 +56,16 @@ internal static class LauncherPreferencesTests
                 var languageSettings=new LauncherPreferences("Codex CLI","Direct","","","Dark",code,false);
                 Check(LauncherPreferences.Parse(languageSettings.Serialize()).Language==code,"language code round trip");
             }
+            string recovery=Path.Combine(Path.GetDirectoryName(path),"recovery");
+            using(var first=RecoveryStorage.TryAcquire(recovery))
+            {
+                Check(first!=null,"first recovery owner");
+                using(var second=RecoveryStorage.TryAcquire(recovery))
+                    Check(second==null,"concurrent recovery refused");
+            }
+            using(var nextOwner=RecoveryStorage.TryAcquire(recovery))
+                Check(nextOwner!=null,"lease reacquired after disposal");
+            Check(File.Exists(Path.Combine(recovery,"repair.lock")),"lock file retained across owners");
             Console.WriteLine("PASS: "+count+" preferences/daily-launch assertions"); return 0;
         }
         finally { if(Directory.Exists(Path.GetDirectoryName(path))) Directory.Delete(Path.GetDirectoryName(path),true); }

@@ -39,7 +39,7 @@ internal static class CliPathGuardTests
             Check(p.Arguments == "/d /v:off /s /c \"\"" + shim + "\" --version\"", "correct batch quoting");
             Check(p.EnvironmentVariables["NoDefaultCurrentDirectoryInExePath"] == "1", "CWD lookup disabled");
             Check(!p.UseShellExecute && p.WorkingDirectory == project, "scope to child and working dir");
-            Check(CliPathGuard.Create(shim, "", true, project).Arguments.Contains(" /k "), "interactive batch");
+            Check(CliPathGuard.Create(shim, "", true, project).Arguments=="/d /v:off /s /c \"\""+shim+"\"\"", "interactive shell exits with official shim");
             p.RedirectStandardOutput = true;
             p.CreateNoWindow = true;
             using (Process child = Process.Start(p))
@@ -71,7 +71,14 @@ internal static class CliPathGuardTests
             Check(CliPathGuard.ResolveInstalled("claude",project,null,home)==claude,"documented native install outside PATH");
             Check(CliPathGuard.ResolveInstalled("claude",project,native,home)==claude,"native install on PATH");
             Check(CliPathGuard.ResolveInstalled("claude",home,null,home)==null,"native fallback cannot resolve within excluded project");
-            Check(CliPathGuard.ResolveInstalled("codex",project,null,home)==null,"no cross-tool substitution");
+            string local=Path.Combine(root,"local"),codexNative=Path.Combine(local,@"Programs\OpenAI\Codex\bin");
+            Directory.CreateDirectory(codexNative);
+            string nativeCodex=Path.Combine(codexNative,"codex.exe");
+            Check(CliPathGuard.ResolveInstalled("codex",project,null,home,local)==null,"no cross-tool substitution");
+            File.WriteAllText(nativeCodex,"synthetic");
+            Check(CliPathGuard.ResolveInstalled("codex",project,null,home,local)==nativeCodex,"official Windows standalone Codex path outside PATH");
+            Check(CliPathGuard.ResolveInstalled("codex",local,null,home,local)==null,"native Codex fallback excludes project");
+            Check(CliPathGuard.ResolveInstalled("codex",project,installed,home,local)==exe,"explicit PATH retains precedence");
             File.Delete(claude);
             Check(CliPathGuard.ResolveInstalled("claude",project,null,home)==null,"missing native install");
             string appData=Path.Combine(root,"appdata"),npm=Path.Combine(appData,"npm");

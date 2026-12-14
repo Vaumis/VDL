@@ -95,6 +95,36 @@ namespace VaumisDevLauncher
         }
     }
 
+    // File lease is not thread-affine: it can span asynchronous repair operations.
+    // Never delete the lock file or forcibly take ownership from another process.
+    internal static class RecoveryStorage
+    {
+        internal static void RejectRedirectedPath(string path)
+        {
+            string current=Path.GetFullPath(path);
+            while(!String.IsNullOrEmpty(current))
+            {
+                try
+                {
+                    if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)
+                        throw new InvalidOperationException("Redirected recovery path refused.");
+                }
+                catch(FileNotFoundException){}
+                catch(DirectoryNotFoundException){}
+                current=Path.GetDirectoryName(current);
+            }
+        }
+        internal static FileStream TryAcquire(string root)
+        {
+            RejectRedirectedPath(root);
+            Directory.CreateDirectory(root);
+            string file=Path.Combine(root,"repair.lock");
+            RejectRedirectedPath(file);
+            try{return new FileStream(file,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+            catch(IOException){return null;}
+        }
+    }
+
     internal static class DailyLaunchPolicy
     {
         internal static bool CanLaunchAfterCheck(string tool, bool fresh, bool authConfirmed, bool codexNetworkConfirmed)

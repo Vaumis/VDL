@@ -25,6 +25,22 @@ jobs:
       - name: Compile, run offline tests and verify preview installation
         shell: powershell
         run: ./scripts/build.ps1
+      - name: Render actual Windows Forms workspace for visual review
+        shell: powershell
+        run: |
+          $output = Join-Path (Get-Location).Path 'ui-preview'
+          $p = Start-Process -FilePath ./dist/VAUMIS-Dev-Launcher.exe -ArgumentList ('--ui-preview "' + $output + '"') -PassThru
+          if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'UI render timed out' }
+          if ($p.ExitCode -ne 0) { throw 'UI render failed' }
+          if (@(Get-ChildItem -LiteralPath $output -Filter '*.png').Count -ne 60) { throw 'UI render inventory mismatch' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-workspace-render-review
+          path: |
+            ui-preview/*.png
+            ui-preview/render-dimensions.csv
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify local readiness report without provider traffic
         shell: powershell
         run: |

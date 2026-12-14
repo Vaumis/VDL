@@ -18,7 +18,14 @@ try {
     Check ((Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant() -eq $hash) 'installed content matches'
     $link = Join-Path $links 'VAUMIS Dev Launcher.lnk'
     $shell = New-Object -ComObject WScript.Shell
-    try { Check ($shell.CreateShortcut($link).TargetPath -eq $target) 'shortcut points to verified path' }
+    try {
+        $actual = $shell.CreateShortcut($link)
+        Check ($actual.TargetPath -eq $target) 'shortcut points to verified path'
+        $icon = $actual.IconLocation
+        $comma = $icon.LastIndexOf(',')
+        Check ($comma -gt 0 -and $icon.Substring(0,$comma).Trim().Trim('"') -eq $target -and $icon.Substring($comma+1).Trim() -eq '0') 'shortcut uses embedded launcher icon'
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($actual)
+    }
     finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
     $p = Start-Process -FilePath $target -ArgumentList '--self-test' -PassThru
     if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'installed self-test timeout' }
@@ -45,6 +52,18 @@ try {
     $shell = New-Object -ComObject WScript.Shell
     try { Check ($shell.CreateShortcut($link).TargetPath -eq $other) 'shortcut changed to selected version' }
     finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
+    $shell = New-Object -ComObject WScript.Shell
+    $unrelated = Join-Path $env:WINDIR 'System32\notepad.exe'
+    try {
+        $foreign = $shell.CreateShortcut($link)
+        $foreign.TargetPath = $unrelated
+        $foreign.Save()
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($foreign)
+        $rejected = $false
+        try { & $installer -ExpectedSha256 $hash -PackageDirectory $PackageDirectory -InstallRoot $installRoot -CreateShortcut -ShortcutDirectory $links | Out-Null } catch { $rejected = $true }
+        Check $rejected 'unrelated shortcut replacement refused'
+        Check ($shell.CreateShortcut($link).TargetPath -eq $unrelated) 'unrelated shortcut retained'
+    } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
     [IO.File]::WriteAllText($target,'corrupted')
     $rejected = $false
     try { & $installer -ExpectedSha256 $hash -PackageDirectory $PackageDirectory -InstallRoot $installRoot | Out-Null } catch { $rejected = $true }

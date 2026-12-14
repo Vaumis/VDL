@@ -12,6 +12,7 @@ namespace VaumisDevLauncher
         private readonly Uri proxy;
         private static readonly string[] Names = { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "WS_PROXY", "WSS_PROXY", "NO_PROXY" };
         internal RouteProfile(Uri proxy) { this.proxy = proxy; }
+        internal bool IsDirect {get{return proxy==null;}}
         internal string Description { get { return proxy == null ? "Direct / OS-managed route (not proof of VPN)" : "Explicit HTTP proxy"; } }
         internal static Uri ParseProxy(string raw)
         {
@@ -27,18 +28,32 @@ namespace VaumisDevLauncher
             if (mode == "Direct") return new RouteProfile(null);
             if (mode == "Manual") return new RouteProfile(ParseProxy(manual));
             if (mode != "System") throw new ArgumentException("Select a route.");
-            IWebProxy system = WebRequest.GetSystemWebProxy();
-            Uri selected = null;
-            foreach (Uri destination in destinations)
+            return SelectSystem(WebRequest.GetSystemWebProxy(),destinations);
+        }
+        // System means the OS policy as configured, not "force a proxy".
+        // A uniformly direct system policy is supported; mixed routes cannot be
+        // accurately represented in a single child environment. Never probe an alternate.
+        internal static RouteProfile SelectSystem(IWebProxy system,Uri[] destinations)
+        {
+            if(system==null||destinations==null||destinations.Length==0)
+                throw new InvalidOperationException("System route could not be determined.");
+            Uri selected=null;bool initialized=false;
+            foreach(Uri destination in destinations)
             {
-                if (system.IsBypassed(destination))
-                    throw new InvalidOperationException("System proxy bypasses an endpoint. Select Direct explicitly if authorized.");
-                Uri actual = ParseProxy(system.GetProxy(destination).AbsoluteUri);
-                if (selected != null && !selected.Equals(actual))
-                    throw new InvalidOperationException("Different system proxy routes cannot be represented by one CLI environment.");
-                selected = actual;
+                if(destination==null||!destination.IsAbsoluteUri)
+                    throw new ArgumentException("Invalid route destination.");
+                Uri actual=null;
+                if(!system.IsBypassed(destination))
+                {
+                    Uri resolved=system.GetProxy(destination);
+                    if(resolved==null||!resolved.IsAbsoluteUri||resolved.Equals(destination))
+                        throw new InvalidOperationException("System route could not be determined.");
+                    actual=ParseProxy(resolved.AbsoluteUri);
+                }
+                if(initialized&&(selected==null?actual!=null:!selected.Equals(actual)))
+                    throw new InvalidOperationException("System uses different routes for the required endpoints. One CLI environment cannot preserve them.");
+                selected=actual;initialized=true;
             }
-            if (selected == null) throw new InvalidOperationException("No configured system proxy found.");
             return new RouteProfile(selected);
         }
         internal string CurlRouteArguments

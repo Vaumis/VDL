@@ -10,8 +10,14 @@ namespace VaumisDevLauncher
         internal static string Root {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VAUMIS","DevLauncher","preview-versions");}}
         private static void RejectLink(string path)
         {
-            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
-                throw new InvalidOperationException("Reparse point refused.");
+            string current=Path.GetFullPath(path);
+            while(!String.IsNullOrEmpty(current))
+            {
+                try{if((File.GetAttributes(current)&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Reparse point refused.");}
+                catch(FileNotFoundException){}
+                catch(DirectoryNotFoundException){}
+                current=Path.GetDirectoryName(current);
+            }
         }
         private static void Verify(string path,string digest)
         {
@@ -24,9 +30,9 @@ namespace VaumisDevLauncher
         {
             if(!ReleaseUpdate.IsHex(digest))throw new ArgumentException("Expected SHA-256 required.");
             Verify(source,digest);
-            Directory.CreateDirectory(root);RejectLink(root);
-            string dir=Path.Combine(root,digest);Directory.CreateDirectory(dir);RejectLink(dir);
-            string target=Path.Combine(dir,ReleaseUpdate.FileName);
+            RejectLink(root);Directory.CreateDirectory(root);RejectLink(root);
+            string dir=Path.Combine(root,digest);RejectLink(dir);Directory.CreateDirectory(dir);RejectLink(dir);
+            string target=Path.Combine(dir,ReleaseUpdate.FileName);RejectLink(target);
             if(!File.Exists(target))
             {
                 string temp=Path.Combine(dir,Guid.NewGuid().ToString("N")+".tmp");

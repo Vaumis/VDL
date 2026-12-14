@@ -34,6 +34,19 @@ namespace VaumisDevLauncher
             // Never use this path for a manually scoped HTTP proxy.
             return fresh && selectedTool == "codex" && (mode == "Direct" || mode == "System") && IsSupportedId(id);
         }
+        internal static string PackageHealth(ProbeResult result)
+        {
+            if(result==null||result.TimedOut||!result.OutputComplete||result.ExitCode!=0)return "unknown";
+            string value=(result.StandardOutput??result.Output??"").Trim();
+            switch(value){case "OK":return "ok";case "MISSING":return "missing";case "UNHEALTHY":return "unhealthy";default:return "unknown";}
+        }
+        internal static ProcessStartInfo HealthCheck()
+        {
+            string powershell=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
+            return new ProcessStartInfo(powershell,
+                "-NoLogo -NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; $p=@(Get-AppxPackage -Name 'OpenAI.Codex' | Where-Object { $_.PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' }); if ($p.Count -eq 0) { 'MISSING' } elseif ($p.Count -eq 1) { if ([string]$p[0].Status -eq 'Ok') { 'OK' } else { 'UNHEALTHY' } } else { 'UNKNOWN' }\"")
+            {UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory};
+        }
         internal static ProcessStartInfo Discovery()
         {
             string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -46,6 +59,24 @@ namespace VaumisDevLauncher
         {
             [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
                 [MarshalAs(UnmanagedType.LPWStr)] string arguments, uint options, out uint processId);
+        }
+        internal static System.Threading.Tasks.Task<uint> RequestAsync(string id,System.Threading.CancellationToken token)
+        {
+            if(!IsSupportedId(id))throw new ArgumentException("Unsupported package identity.");
+            var completion=new System.Threading.Tasks.TaskCompletionSource<uint>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            var worker=new System.Threading.Thread(delegate()
+            {
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    // Once the OS broker receives the request it cannot be recalled.
+                    completion.TrySetResult(Request(id));
+                }
+                catch(OperationCanceledException){completion.TrySetCanceled();}
+                catch(Exception ex){completion.TrySetException(ex);}
+            });
+            worker.IsBackground=true;worker.SetApartmentState(System.Threading.ApartmentState.STA);worker.Start();
+            return completion.Task;
         }
         internal static uint Request(string id)
         {

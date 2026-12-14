@@ -39,6 +39,7 @@ internal static class DiagnosticRunnerTests
         ProbeResult ok = DiagnosticRunner.Run(Child("--ok"), 5000, CancellationToken.None);
         Check(ok.ExitCode == 0 && !ok.TimedOut, "real process exit");
         Check(ok.OutputComplete && ok.Output.Contains("SYNTHETIC OUT") && ok.Output.Contains("SYNTHETIC ERR"), "both output streams drained");
+        Check(ok.StandardOutput.Contains("SYNTHETIC OUT")&&!ok.StandardOutput.Contains("SYNTHETIC ERR"),"stdout remains separate from stderr");
         Check(DiagnosticRunner.Run(Child("--fail"), 5000, CancellationToken.None).ExitCode == 7, "nonzero preserved");
         Stopwatch sw = Stopwatch.StartNew();
         Check(DiagnosticRunner.Run(Child("--wait"), 500, CancellationToken.None).TimedOut, "timeout");
@@ -57,8 +58,39 @@ internal static class DiagnosticRunnerTests
         report.ExitCode = 1; Check(!ProviderDiagnostics.CodexNetworkConfirmed(report), "failed exit");
         report.ExitCode = 0; report.OutputComplete = false; Check(!ProviderDiagnostics.CodexNetworkConfirmed(report), "incomplete output");
         report.OutputComplete = true; report.Output = "websocket failed\nreachability active provider endpoints are reachable over HTTP"; Check(!ProviderDiagnostics.CodexNetworkConfirmed(report), "missing handshake");
+        report.Output="  ✓ websocket    connected (HTTP 101 Switching Protocols) · 15s timeout\n  ✓ reachability active provider endpoints are reachable over HTTP\n4 ok · 0 warn · 0 fail ok";
+        Check(ProviderDiagnostics.CodexNetworkConfirmed(report),"actual summary format");
+        report.Output="not websocket connected (HTTP 101)\nreachability active provider endpoints are reachable over HTTP";
+        Check(!ProviderDiagnostics.CodexNetworkConfirmed(report),"negative wording cannot masquerade as success");
+        report.Output="websocket connected (HTTP 101)\nwebsocket failed\nreachability active provider endpoints are reachable over HTTP";
+        Check(!ProviderDiagnostics.CodexNetworkConfirmed(report),"conflicting component rejected");
+        report.Output="websocket connected (HTTP 101)\nreachability active provider endpoints are reachable over HTTP\n3 ok · 1 fail";
+        Check(!ProviderDiagnostics.CodexNetworkConfirmed(report),"failed summary rejected");
+        string doctorJson="{\"schemaVersion\":1,\"overallStatus\":\"ok\",\"checks\":{\"network.provider_reachability\":{\"id\":\"network.provider_reachability\",\"status\":\"ok\"},\"network.websocket_reachability\":{\"id\":\"network.websocket_reachability\",\"status\":\"ok\",\"details\":{\"private\":\"must-not-be-logged\"}}}}";
+        var structured=new ProbeResult{ExitCode=0,OutputComplete=true,Output=doctorJson};
+        bool confirmed;
+        string safe=ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(confirmed&&safe=="HTTP=ok; WebSocket=ok; overall=ok; exit=0","structured Doctor status allowlist");
+        Check(!safe.Contains("must-not-be-logged"),"details not exported");
+        structured.StandardOutput=doctorJson;structured.Output=doctorJson+"\nsynthetic stderr warning";
+        ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(confirmed,"stderr warning cannot corrupt valid JSON stdout");
+        structured.StandardOutput=null;
+
+        structured.Output=doctorJson.Replace("\"status\":\"ok\",\"details\"","\"status\":\"warning\",\"details\"");
+        safe=ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed&&safe.Contains("WebSocket=warning"),"structured degraded websocket");
+        structured.Output=doctorJson;structured.ExitCode=1;ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed,"structured nonzero exit refused");
+        structured.ExitCode=0;structured.Output=doctorJson.Replace("\"schemaVersion\":1","\"schemaVersion\":2");ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed,"unknown structured schema refused");
+        structured.Output=doctorJson;structured.OutputComplete=false;ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
+        Check(!confirmed,"truncated structured output refused");
         var ca=new ProbeResult { ExitCode=0, OutputComplete=true, Output="{\"authMethod\":\"claude.ai\",\"email\":\"synthetic@example.invalid\"}" };
         Check(ProviderDiagnostics.ClaudeAuth(ca)==ClaudeAuthState.Configured,"Claude structured local auth");
+        ca.StandardOutput="{\"authMethod\":\"claude.ai\",\"loggedIn\":false}";ca.Output="synthetic stderr";
+        Check(ProviderDiagnostics.ClaudeAuth(ca)==ClaudeAuthState.SignedOut,"explicit logged-out flag overrides cached auth method");
+        ca.StandardOutput=null;
         foreach(string method in new[]{"oauth_token","api_key","api_key_helper","third_party"})
         {
             ca.Output="{\"authMethod\":\""+method+"\"}";

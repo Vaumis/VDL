@@ -9,6 +9,20 @@ internal static class RouteProfileTests
     private static int count;
     private static void Check(bool ok, string description) { if (!ok) throw new Exception(description); count++; }
     private static void Reject(string value) { bool fail = false; try { RouteProfile.ParseProxy(value); } catch (ArgumentException) { fail = true; } Check(fail, "invalid proxy rejected"); }
+    private sealed class FixtureProxy:IWebProxy
+    {
+        private readonly Uri first,second;
+        internal FixtureProxy(Uri a,Uri b){first=a;second=b;}
+        public ICredentials Credentials{get;set;}
+        private Uri For(Uri u){return u.Host=="one.example"?first:second;}
+        public bool IsBypassed(Uri u){return For(u)==null;}
+        public Uri GetProxy(Uri u){return For(u)??u;}
+    }
+    private static void RejectSystem(IWebProxy proxy,Uri[] endpoints)
+    {
+        bool fail=false;try{RouteProfile.SelectSystem(proxy,endpoints);}catch(InvalidOperationException){fail=true;}
+        Check(fail,"mixed system routes refused");
+    }
     private static int Main()
     {
         Reject("socks5://127.0.0.1:1080"); Reject("http://user:pass@127.0.0.1:8080"); Reject("http://localhost:8080/path"); Reject("http://localhost:8080/?secret=x"); Reject("");
@@ -31,7 +45,15 @@ internal static class RouteProfileTests
         Check(!RouteProfile.IsReachableStatus(407), "proxy auth required");
         Check(!RouteProfile.IsReachableStatus(429), "rate limit");
         Check(!RouteProfile.IsReachableStatus(503), "unavailable");
+        var endpoints=new[]{new Uri("https://one.example/"),new Uri("https://two.example/")};
         var direct = new RouteProfile(null);
+        Check(RouteProfile.SelectSystem(new FixtureProxy(null,null),endpoints).IsDirect,"OS policy direct for all endpoints");
+        Check(RouteProfile.SelectSystem(new FixtureProxy(uri,uri),endpoints).SameRoute(profile),"OS policy same proxy for all endpoints");
+        RejectSystem(new FixtureProxy(null,uri),endpoints);
+        RejectSystem(new FixtureProxy(uri,null),endpoints);
+        RejectSystem(new FixtureProxy(uri,new Uri("http://127.0.0.1:8081")),endpoints);
+        RejectSystem(new FixtureProxy(null,null),new Uri[0]);
+        RejectSystem(null,endpoints);
         Check(direct.SameRoute(new RouteProfile(null)), "equal direct routes");
         Check(!direct.SameRoute(profile), "proxy differs from direct");
         Check(profile.SameRoute(new RouteProfile(uri)), "equal configured proxies");

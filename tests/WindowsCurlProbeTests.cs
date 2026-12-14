@@ -63,6 +63,14 @@ internal static class WindowsCurlProbeTests
         Check(WindowsCurlProbe.DescribeStatus(403).Contains("cause unknown"),"no geographic inference");
         Check(WindowsCurlProbe.DescribeStatus(429).Contains("do not retry"),"rate limit respected");
         Check(WindowsCurlProbe.DescribeStatus(451).Contains("respect access restrictions"),"legal restrictions respected");
+        foreach(int exit in new[]{28,56})
+            Check(WindowsCurlProbe.Interpret(Report(exit,"VAUMIS_HTTP:000:200"),true).TransientTransportFailure,"temporary transport retry allowed");
+        foreach(int status in new[]{403,407,429,451,503})
+            Check(!WindowsCurlProbe.Interpret(Report(56,"VAUMIS_HTTP:"+status+":200"),true).TransientTransportFailure,"received denial or service error cannot retry");
+        foreach(int exit in new[]{5,6,7,35,60})
+            Check(!WindowsCurlProbe.Interpret(Report(exit,"VAUMIS_HTTP:000:000"),false).TransientTransportFailure,"non-retryable failure");
+        Check(!WindowsCurlProbe.Interpret(Report(56,"VAUMIS_HTTP:000:407"),true).TransientTransportFailure,"proxy rejection cannot retry");
+        Check(!WindowsCurlProbe.Interpret(Report(56,"garbled output"),true).TransientTransportFailure,"unrecognized report cannot retry");
         Console.WriteLine("PASS: "+count+" Windows-curl assertions");
         return 0;
     }

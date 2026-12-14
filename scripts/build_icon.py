@@ -112,10 +112,69 @@ def dib(size,shapes):
     header=struct.pack("<IiiHHIIiiII",40,size,size*2,1,32,0,len(pixels),0,0,0,0)
     return header+pixels+mask
 
+def write_vector_control(path, shapes):
+    # Generate GDI+ geometry from the same validated SVG used for Windows ICO.
+    # No bitmap decoding, scaling or external renderer in the application.
+    def num(x):
+        return format(x, ".9g")+"f"
+    def color(c):
+        return "Color.FromArgb("+",".join(map(str,c))+")"
+    def point(x,y):
+        return "new PointF("+num(x)+","+num(y)+")"
+    lines = [
+        "// Generated from assets/launcher-icon.svg; do not edit.",
+        "using System;", "using System.Drawing;", "using System.Drawing.Drawing2D;",
+        "using System.Windows.Forms;", "namespace VaumisDevLauncher {",
+        "internal sealed class WorkspaceBrand : Control {",
+        'internal WorkspaceBrand(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.SupportsTransparentBackColor,true);BackColor=Color.Transparent;TabStop=false;AccessibleRole=AccessibleRole.Graphic;AccessibleName="VAUMIS";}',
+        "protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);DrawMark(e.Graphics,ClientRectangle);}",
+        "internal static void DrawMark(Graphics g,Rectangle bounds){",
+        "if(bounds.Width<=0||bounds.Height<=0)return;",
+        "var state=g.Save();try{float scale=Math.Min(bounds.Width,bounds.Height)/256f;",
+        "g.TranslateTransform(bounds.X+(bounds.Width-256f*scale)/2,bounds.Y+(bounds.Height-256f*scale)/2);g.ScaleTransform(scale,scale);",
+        "g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;",
+    ]
+    for tag,shape,paint in shapes:
+        lines.append("using(var p=new GraphicsPath()){")
+        if tag=="rect":
+            x,y,w,h,r=shape
+            d=2*r
+            if r==0:
+                lines.append("p.AddRectangle(new RectangleF("+",".join(map(num,(x,y,w,h)))+"));")
+            else:
+                for ax,ay,ang in [(x,y,180),(x+w-d,y,270),(x+w-d,y+h-d,0),(x,y+h-d,90)]:
+                    lines.append("p.AddArc("+",".join(map(num,(ax,ay,d,d,ang,90)))+");")
+                lines.append("p.CloseFigure();")
+        elif tag=="polygon":
+            lines.append("p.AddPolygon(new[]{"+",".join(point(x,y) for x,y in shape)+"});")
+        elif tag=="circle":
+            x,y,r=shape
+            lines.append("p.AddEllipse("+",".join(map(num,(x-r,y-r,2*r,2*r)))+");")
+        if len(paint)==3:
+            lines.append("using(var b=new SolidBrush("+color(paint)+"))g.FillPath(b,p);")
+        else:
+            x,y,dx,dy,den,stops=paint
+            # Extend the brush across the full viewport so the SVG pad behavior
+            # is reproduced without gradient tiling beyond its original stops.
+            projections=[((px-x)*dx+(py-y)*dy)/den for px in (0,256) for py in (0,256)]
+            lo=min(0,min(projections))-.01
+            hi=max(1,max(projections))+.01
+            stops=[(0,stops[0][1])]+[((t-lo)/(hi-lo),c) for t,c in stops]+[(1,stops[-1][1])]
+            x,y,dx,dy=x+lo*dx,y+lo*dy,(hi-lo)*dx,(hi-lo)*dy
+            lines.append("using(var b=new LinearGradientBrush("+point(x,y)+","+point(x+dx,y+dy)+","+color(stops[0][1])+","+color(stops[-1][1])+")){")
+            lines.append("b.InterpolationColors=new ColorBlend{Positions=new[]{"+",".join(num(t) for t,c in stops)+"},Colors=new[]{"+",".join(color(c) for t,c in stops)+"}};")
+            lines.append("b.WrapMode=WrapMode.TileFlipXY;g.FillPath(b,p);}")
+        lines.append("}")
+    lines.append("}finally{g.Restore(state);}}}}")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text("\n".join(lines)+"\n",encoding="utf-8")
+
 def main():
     out=Path(sys.argv[1])
     out.parent.mkdir(parents=True,exist_ok=True)
     shapes=read_source()
+    if len(sys.argv)>2:
+        write_vector_control(Path(sys.argv[2]),shapes)
     entries=[]
     chunks=[]
     offset=6+16*len(SIZES)

@@ -34,20 +34,22 @@ foreach ($pair in $tests) {
     } finally { Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue }
 }
 $icon = Join-Path (Get-Location).Path 'obj\launcher.ico'
-python scripts/build_icon.py $icon
+$brand = Join-Path (Get-Location).Path 'obj\WorkspaceBrand.g.cs'
+python scripts/build_icon.py $icon $brand
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
 $exe = Join-Path $dist 'VAUMIS-Dev-Launcher.exe'
 $temp = Join-Path $dist ('build-' + [guid]::NewGuid().ToString('N') + '.exe')
 try {
     $ui = (Resolve-Path 'src\Dashboard.cs').Path
-    & $csc /nologo /target:winexe /platform:anycpu /warnaserror+ /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll "/win32icon:$icon" "/resource:$icon,VAUMIS.Launcher.ico" "/out:$temp" $ui (Resolve-Path 'src\WorkspaceControls.cs').Path (Resolve-Path 'src\AssemblyInfo.cs').Path @core
+    & $csc /nologo /target:winexe /platform:anycpu /warnaserror+ /optimize+ /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll "/win32icon:$icon" "/resource:$icon,VAUMIS.Launcher.ico" "/out:$temp" $ui $brand (Resolve-Path 'src\WorkspaceControls.cs').Path (Resolve-Path 'src\AssemblyInfo.cs').Path @core
     if ($LASTEXITCODE -ne 0) { throw 'Application compilation failed' }
     $p = Start-Process -FilePath $temp -ArgumentList '--self-test' -PassThru
-    if (!$p.WaitForExit(60000)) { $p.Kill(); throw 'Self-test timed out' }
-    if ($p.ExitCode -ne 0) { throw 'Application self-test failed' }
+    if (!$p.WaitForExit(60000)) { $p.Kill(); if (Test-Path -LiteralPath "$temp.self-test.log") { Get-Content -LiteralPath "$temp.self-test.log" }; throw 'Self-test timed out' }
+    if (Test-Path -LiteralPath "$temp.self-test.log") { Get-Content -LiteralPath "$temp.self-test.log"; Remove-Item -LiteralPath "$temp.self-test.log" -Force }
+    if ($p.ExitCode -ne 0) { throw "Application self-test failed (exit $($p.ExitCode))" }
     Move-Item -LiteralPath $temp -Destination $exe -Force
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileVersion -ne '2.4.13.0') { throw 'Product version resource mismatch' }
+    if ($info.ProductName -ne 'VAUMIS Dev Launcher' -or $info.FileVersion -ne '2.4.22.0') { throw 'Product version resource mismatch' }
     Add-Type -AssemblyName System.Drawing
     $embeddedIcon = [Drawing.Icon]::ExtractAssociatedIcon($exe)
     if (!$embeddedIcon) { throw 'Application icon missing' }
@@ -70,7 +72,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-Preview.ps1') -Destination $dist -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Device-Readiness.ps1') -Destination $dist -Force
     $source = if ($env:GITHUB_SHA -match '^[0-9a-fA-F]{40}$') { $env:GITHUB_SHA } else { 'local-unverified' }
-    $manifest = [ordered]@{ product='VAUMIS Dev Launcher'; channel='development-preview'; version='2.4.13'; source_commit=$source; executable='VAUMIS-Dev-Launcher.exe'; sha256=$hash; signed=$false }
+    $manifest = [ordered]@{ product='VAUMIS Dev Launcher'; channel='development-preview'; version='2.4.22'; source_commit=$source; executable='VAUMIS-Dev-Launcher.exe'; sha256=$hash; signed=$false }
     $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dist 'BUILD-MANIFEST.json') -Encoding UTF8
     Write-Host "Executable SHA256: $hash"
     & (Join-Path $PSScriptRoot '..\tests\InstallPreview.Tests.ps1') -PackageDirectory $dist
