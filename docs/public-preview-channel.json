@@ -1,0 +1,9 @@
+{
+  "channel": "unsigned-public-preview",
+  "version": "2.4.50",
+  "source_commit": "0f8b5d082226fbacdadae826ff5512749a77f6d7",
+  "run_id": 49300588020,
+  "sha256": "415dc24386827072b20974db67d111bf6d56e432161770be6236c4d28f2b7e22",
+  "release_id": 481717376,
+  "expires_utc": "2027-01-13T13:49:32Z"
+}

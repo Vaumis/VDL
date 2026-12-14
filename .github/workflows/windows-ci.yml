@@ -1,11 +1,16 @@
 name: Windows development build
 on:
   push:
+    branches:
+      - main
+      - release/2.4.50-preview
     paths:
       - 'src/**'
+      - 'assets/**'
       - 'scripts/**'
       - 'tests/**'
       - 'Build-Once.cmd'
+      - '.github/workflows/windows-ci.yml'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -20,12 +25,232 @@ jobs:
           persist-credentials: false
       - name: Static validation
         run: python tests/static_validation.py
-      - name: Compile and run executable parser tests
+      - name: Verify concurrent build is rejected without changing outputs
         shell: powershell
-        run: ./scripts/build.ps1
+        run: |
+          $lockPath = Join-Path (Get-Location).Path '.vaumis-build.lock'
+          $held = [IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+          try {
+            $rejected = $false
+            try { ./scripts/build.ps1 } catch {
+              if ($_.Exception.Message -notlike 'Build lock unavailable*') { throw }
+              $rejected = $true
+            }
+            if (!$rejected) { throw 'Concurrent build was not rejected' }
+            if (Test-Path -LiteralPath 'dist') { throw 'Rejected build unexpectedly created dist' }
+            if (Test-Path -LiteralPath 'obj') { throw 'Rejected build unexpectedly created obj' }
+            Write-Host 'PASS: concurrent build rejected before output generation'
+          } finally { $held.Dispose() }
+      - name: Verify builder UI startup without building
+        shell: powershell
+        run: ./scripts/Build-Launcher.ps1 -UiSmokeTest
+      - name: Compile, run offline tests and verify preview installation
+        shell: powershell
+        run: ./scripts/Build-Launcher.ps1 -UiBuildTest
+      - name: Verify builder failure preserves prior output
+        shell: powershell
+        run: ./scripts/Build-Launcher.ps1 -UiFailureTest
+      - name: Reject untrusted release signing tools
+        shell: powershell
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP ('launcher-signing-preflight-' + [Guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $launcher = (Resolve-Path -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe).Path
+          $fake = Join-Path $root 'signtool.exe'
+          $destination = Join-Path $root 'signed'
+          Copy-Item -LiteralPath $launcher -Destination $fake
+          $actualHash = (Get-FileHash -LiteralPath $fake -Algorithm SHA256).Hash
+          $arguments = @{
+            UnsignedExe = $launcher
+            OutputDirectory = $destination
+            SignTool = $fake
+            CertificateThumbprint = ('0' * 40)
+            ExpectedCertificateSha256 = ('0' * 64)
+            ExpectedUnsignedSha256 = $actualHash
+            TimestampUrl = 'https://example.invalid'
+            ErrorAction = 'Stop'
+          }
+          foreach ($check in @(
+              @{ Hash = ('0' * 64); Message = 'Windows SDK SignTool hash mismatch' }
+              @{ Hash = $actualHash; Message = 'Windows SDK SignTool identity could not be verified' }
+          )) {
+            $arguments['ExpectedSignToolSha256'] = $check.Hash
+            $caught = $false
+            try { ./scripts/Sign-Release.ps1 @arguments } catch {
+              if (!$_.Exception.Message.StartsWith($check.Message)) { throw }
+              $caught = $true
+            }
+            if (!$caught -or (Test-Path -LiteralPath $destination)) { throw 'Signing tool preflight did not refuse cleanly' }
+          }
+          Write-Host 'PASS: signing requires the expected hash and trusted Microsoft tool; no signing attempted'
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $sdkTool = Get-ChildItem -LiteralPath $sdk -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } |
+              Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Last 1
+          if ($sdkTool) {
+            $arguments['SignTool'] = $sdkTool
+            $arguments['ExpectedSignToolSha256'] = (Get-FileHash -LiteralPath $sdkTool -Algorithm SHA256).Hash
+            $arguments['ExpectedUnsignedSha256'] = ('0' * 64)
+            $caught = $false
+            try { ./scripts/Sign-Release.ps1 @arguments } catch {
+              if (!$_.Exception.Message.StartsWith('Unsigned build hash mismatch')) { throw }
+              $caught = $true
+            }
+            if (!$caught -or (Test-Path -LiteralPath $destination)) { throw 'SDK publisher preflight test did not stop before signing' }
+            Write-Host 'PASS: installed Windows SDK SignTool passed identity preflight without executing it'
+          } else {
+            Write-Host 'SDK SignTool not found; verified negative cases only'
+          }
+      - name: Render actual Windows Forms workspace for visual review
+        shell: powershell
+        run: |
+          $output = Join-Path (Get-Location).Path 'ui-preview'
+          $p = Start-Process -FilePath ./dist/VAUMIS-Dev-Launcher.exe -ArgumentList ('--ui-preview "' + $output + '"') -PassThru
+          if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'UI render timed out' }
+          if ($p.ExitCode -ne 0) { throw 'UI render failed' }
+          if (@(Get-ChildItem -LiteralPath $output -Filter '*.png').Count -ne 60) { throw 'UI render inventory mismatch' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-workspace-render-review
+          path: |
+            ui-preview/*.png
+            ui-preview/render-dimensions.csv
+            ui-preview/managed-preview/**/*.png
+            ui-preview/managed-preview/render-dimensions.csv
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify local readiness report without provider traffic
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe -Algorithm SHA256).Hash
+          $report = ./dist/Device-Readiness.ps1 -ExpectedSha256 $hash | ConvertFrom-Json
+          if ($report.LauncherSelfTest -ne 'Not executed' -or $report.LiveServiceTests -ne 'Not executed by this script') { throw 'Readiness report failed' }
+          Write-Host 'PASS: sanitized device readiness inventory (installed-copy self-test already verified)'
+      - name: Build unsigned MSIX packaging proof with synthetic identity
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe -Algorithm SHA256).Hash
+          ./scripts/Build-StorePackage.ps1 -IdentityName 'VAUMIS.TestPackage' -Publisher 'CN=VAUMIS Packaging Test' -PublisherDisplayName 'VAUMIS Packaging Test' -ExpectedSha256 $hash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-msix-packaging-proof-not-for-installation
+          path: store-preview/*.msix
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check clean development deliverable inventory
+        shell: powershell
+        run: |
+          $expected = @('BUILD-MANIFEST.json', 'Device-Readiness.ps1', 'Install-Preview.ps1', 'SHA256SUMS.txt', 'VAUMIS-Dev-Launcher.exe')
+          $actual = @(Get-ChildItem -LiteralPath ./dist -Force | Select-Object -ExpandProperty Name)
+          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) { throw 'Unexpected development artifact files' }
+          $manifest = Get-Content -LiteralPath ./dist/BUILD-MANIFEST.json -Raw | ConvertFrom-Json
+          $expectedHash = (Get-FileHash -LiteralPath ./dist/VAUMIS-Dev-Launcher.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifest.sha256 -ne $expectedHash -or $manifest.source_commit -ne (git rev-parse HEAD) -or $manifest.signed -ne $false) { throw 'Development artifact provenance mismatch' }
+          Write-Host 'PASS: clean development inventory and manifest provenance'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: unsigned-development-build
-          path: dist/
+          path: |
+            dist/BUILD-MANIFEST.json
+            dist/Device-Readiness.ps1
+            dist/Install-Preview.ps1
+            dist/SHA256SUMS.txt
+            dist/VAUMIS-Dev-Launcher.exe
           if-no-files-found: error
           retention-days: 7
+
+  publish-2-4-50-preview:
+    # One owner-authorized preview only. Never publish from pull_request,
+    # main, other branches or manual dispatch. No write token in build job.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.50-preview' && github.repository_id == '1482155174'
+    needs: validate
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-2-4-50-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: unsigned-development-build
+          path: verified-build
+      - name: Verify and publish the exact successful unsigned preview
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v2.4.50-preview'
+          $expected = @('BUILD-MANIFEST.json','Device-Readiness.ps1','Install-Preview.ps1','SHA256SUMS.txt','VAUMIS-Dev-Launcher.exe')
+          $actual = @(Get-ChildItem -LiteralPath verified-build -Force | Select-Object -ExpandProperty Name)
+          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) { throw 'Unexpected release inventory' }
+          $manifest = Get-Content -LiteralPath verified-build/BUILD-MANIFEST.json -Raw | ConvertFrom-Json
+          $exe = Get-Item -LiteralPath verified-build/VAUMIS-Dev-Launcher.exe
+          $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifest.version -ne '2.4.50' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.50.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
+          if ((Get-Content -LiteralPath verified-build/SHA256SUMS.txt -Raw).Trim() -ne "$hash  VAUMIS-Dev-Launcher.exe") { throw 'Checksum inventory mismatch' }
+          # Do not replace an existing tag or release, including a draft.
+          $existing = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify tag availability' }
+          if ($existing) { throw 'Release tag already exists; refusing overwrite' }
+          $releases = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify release availability' }
+          if ($releases -contains $tag) { throw 'Release already exists; refusing overwrite' }
+          $zip = 'VDL-2.4.50.zip'
+          Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath verified-build | Select-Object -ExpandProperty FullName) -DestinationPath $zip
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zipHash  $zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
+          $notes = @"
+          ## Development preview / نسخه آزمایشی
+          - Manual unsigned-preview updates now use the public versioned release page rather than expiring Actions artifacts.
+          - Release and evidence links use the renamed VDL repository without following redirects.
+          - The existing official Claude CLI setup action is visible when sign-in is unconfirmed; opening the client remains gated.
+          - Publication stages and verifies both assets before making the preview public.
+          - Exact source: $env:GITHUB_SHA
+          - Windows validation run: $env:GITHUB_RUN_ID
+          - ZIP SHA-256: $zipHash
+          - EXE SHA-256: $hash
+
+          ## فارسی
+          اعلان نسخه آزمایشی اکنون به صفحه انتشار عمومی همان نسخه پیوند دارد. نشانی مخزن VDL اصلاح شده است. راهنمای رسمی ورود کلاد در صورت تأیید نشدن ورود در دسترس است.
+          برای دریافت، فایل ZIP را از بخش Assets دانلود کنید. هش فایل ZIP و فایل اجرایی متفاوت است و تطابق هش جایگزین امضای ناشر نیست.
+          آزمون‌های خودکار آفلاین ویندوز انجام شده‌اند؛ اتصال واقعی ابزارها، پذیرش روی دستگاه کاربر و امضای ناشر هنوز تأیید نشده‌اند.
+          Unsigned preview, not stable. Live provider and real-device acceptance remain outstanding. Do not bypass Windows security warnings.
+          "@
+          # The publish step uses PowerShell 7 (UTF-8 script decoding), not Windows PowerShell 5.1.
+          # An ASCII-only code-point sentinel independently checks that the Persian heading survived decoding.
+          $persian = -join ([char[]]@(0x0646,0x0633,0x062E,0x0647,0x0020,0x0622,0x0632,0x0645,0x0627,0x06CC,0x0634,0x06CC))
+          if (!$notes.Contains($persian) -or $notes.Contains([char]0xFFFD)) { throw 'Release notes Unicode validation failed' }
+          $notesPath = Join-Path (Get-Location).Path 'release-notes.md'
+          $utf8 = [System.Text.UTF8Encoding]::new($false,$true)
+          [IO.File]::WriteAllText($notesPath,$notes,$utf8)
+          if ([IO.File]::ReadAllText($notesPath,$utf8) -cne $notes) { throw 'Release notes UTF-8 round trip failed' }
+
+          # Do not expose a partial upload. An interrupted attempt leaves a draft for review.
+          $checksumHash = (Get-FileHash -LiteralPath "$zip.sha256" -Algorithm SHA256).Hash.ToLowerInvariant()
+          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --draft --prerelease --latest=false --title 'VDL 2.4.50 Preview' --notes-file $notesPath
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
+          function Read-Release {
+            $json = gh release view $tag --json tagName,isPrerelease,isDraft,body,assets,targetCommitish
+            if ($LASTEXITCODE -ne 0) { throw 'Release metadata verification failed' }
+            return ($json | ConvertFrom-Json)
+          }
+          $draft = Read-Release
+          $expectedNames = @($zip,"$zip.sha256")
+          $actualNames = @($draft.assets | ForEach-Object {$_.name})
+          if ($draft.tagName -cne $tag -or !$draft.isDraft -or !$draft.isPrerelease -or $draft.targetCommitish -cne $env:GITHUB_SHA -or (Compare-Object $expectedNames $actualNames) -or ($draft.body.Replace("`r`n","`n").TrimEnd() -cne $notes.Replace("`r`n","`n").TrimEnd())) { throw 'Draft release metadata mismatch' }
+          $verifyDir = Join-Path $env:RUNNER_TEMP 'release-asset-verification'
+          New-Item -ItemType Directory -Path $verifyDir | Out-Null
+          gh release download $tag --dir $verifyDir --pattern $zip --pattern "$zip.sha256"
+          if ($LASTEXITCODE -ne 0) { throw 'Draft asset download verification failed' }
+          if ((Get-FileHash -LiteralPath (Join-Path $verifyDir $zip) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $zipHash -or (Get-FileHash -LiteralPath (Join-Path $verifyDir "$zip.sha256") -Algorithm SHA256).Hash.ToLowerInvariant() -cne $checksumHash) { throw 'Draft asset hash mismatch' }
+          gh release edit $tag --draft=false --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          $published = Read-Release
+          if ($published.isDraft -or !$published.isPrerelease -or $published.tagName -cne $tag -or (Compare-Object $expectedNames @($published.assets | ForEach-Object {$_.name})) -or ($published.body.Replace("`r`n","`n").TrimEnd() -cne $notes.Replace("`r`n","`n").TrimEnd())) { throw 'Published release metadata mismatch' }
+          $tagCommit = gh api "repos/$env:GH_REPO/commits/$tag" --jq '.sha'
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $env:GITHUB_SHA) { throw 'Published tag commit mismatch' }
+          Write-Host "PASS: exact unsigned preview published with verified assets and intact Persian notes"

@@ -1,4 +1,7 @@
 dist/
+/dist-candidate-*/
+/dist-previous-*/
+/.vaumis-build.lock
 bin/
 obj/
 .vs/

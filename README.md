@@ -1,26 +1,70 @@
 # VDL — VAUMIS Dev Launcher
 
-**Unified AI development launcher for Windows 10/11**
+A Windows companion for the official **Codex** and **Claude Code** clients. It checks local installation and network readiness, then lets you open the selected official client yourself. It does not provide its own AI service, subscription, or credentials. This MIT-licensed project is independent of OpenAI and Anthropic.
 
-Independent open-source connectivity diagnostics and launcher for the official Codex and Claude Code clients. It checks installation, sign-in and network readiness; it does not provide an AI account, model service, VPN, access-control bypass, or quota bypass.
+> **Development preview.** Public previews are unsigned. A stable public installer is not available until publisher signing and live device acceptance pass. See [Releases](https://github.com/Vaumis/VDL/releases) and the [release gates](docs/RELEASE-GATE.md).
 
-## Download the public preview
+## Download
 
-- [Releases](https://github.com/Vaumis/VDL/releases) · [2.4.50 preview](https://github.com/Vaumis/VDL/releases/tag/v2.4.50-preview)
-- Download the versioned [**VDL-2.4.50.zip**](https://github.com/Vaumis/VDL/releases/download/v2.4.50-preview/VDL-2.4.50.zip) package under Assets, not the automatically generated Source code archives.
-- Compare the ZIP SHA-256 with the value in release notes and the separate checksum file. Verify the executable hash after extraction. A checksum verifies integrity, not the publisher.
-- The public preview is **unsigned and not stable**. Do not disable Windows security protections. Live account/model access, device acceptance and publisher signing remain outstanding.
+- [Public preview releases](https://github.com/Vaumis/VDL/releases): download the versioned ZIP under **Assets**, not an automatically generated source archive.
+- Latest verified public preview: [2.4.50](https://github.com/Vaumis/VDL/releases/tag/v2.4.50-preview) · [VDL-2.4.50.zip](https://github.com/Vaumis/VDL/releases/download/v2.4.50-preview/VDL-2.4.50.zip) · [successful validation and publication](https://github.com/Vaumis/VDL/actions/runs/49300588020).
+- Verify both package and executable hashes using the release notes; checksums do not authenticate the publisher. Never disable Windows security protections.
 
-## Source and development status
+## Quick start
 
-The default branch historically contained only the bootstrap files. The source of the last verified public build is [tag v2.4.50-preview](https://github.com/Vaumis/VDL/tree/v2.4.50-preview); its [Windows validation and publication](https://github.com/Vaumis/VDL/actions/runs/49300588020) succeeded. The consolidated preview source and release-pipeline repair are under review in [PR #17](https://github.com/Vaumis/VDL/pull/17). Do not confuse a development branch or preview with a production-stable release.
+1. Install the applicable official client and sign in there. The launcher does not supply an account.
+2. In **Home**, choose your project folder and select Codex or Claude.
+3. Select **Connect** for Terminal or Desktop. You can queue the other checks without opening a client.
+4. Select **Open** only after the check passes. The launcher never submits a model prompt.
+5. If necessary, check **Settings → Connection**. Desktop clients use their own Windows network configuration and do not inherit the launcher's manual CLI proxy.
 
-## دریافت نسخه آزمایشی
+## What the indicators mean
 
-VDL ابزار مستقل و متن‌باز بررسی اتصال و اجرای ابزارهای رسمی کدکس و کلاد در ویندوز است. از [صفحه انتشارها](https://github.com/Vaumis/VDL/releases) فایل ZIP نسخه را از بخش Assets دریافت کنید؛ فایل‌های Source code بسته اجرایی نیستند. هش ZIP و فایل اجرایی را با مقادیر درج‌شده تطبیق دهید. تطابق هش جایگزین امضای ناشر نیست.
+| Result | What it confirms |
+| --- | --- |
+| Installed | The launcher found a local client. |
+| Sign-in unconfirmed | The launcher did not verify a local sign-in to the applicable account. |
+| Network checks passed | The selected checks succeeded. A live model session is not verified. |
+| HTTP 403 | The web endpoint denied the probe. This does not establish why it denied access, your plan, or your location. |
 
-نسخه آزمایشی هنوز امضای دیجیتال ناشر ندارد و پایدار محسوب نمی‌شود. آزمون موفق آفلاین به معنی تأیید اتصال واقعی به حساب یا مدل نیست. محافظت‌های امنیتی ویندوز را غیرفعال نکنید.
+Claude web chat and Claude Code are separate. A Free chat login does not unlock Claude Code. The launcher's Claude CLI path uses an eligible official Claude account; it does not pass inherited alternate API addresses and credentials to that CLI process. That does not alter Windows settings, existing clients or saved credentials. See [Claude Code account requirements](https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan).
 
-[Architecture](docs/ARCHITECTURE.md) · [Release gates](docs/RELEASE-GATE.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Upstream](docs/UPSTREAM.md)
+**Privacy and safety.** Network checks do not send prompts. Local auth and diagnostic output is classified rather than copying raw account output to the UI. The launcher does not change the system proxy, switch routes automatically, bypass TLS verification, or confirm a subscription based on HTTP results. Review a local report before sharing it. No automatic unsigned executable install or update.
 
-MIT license. Not affiliated with OpenAI or Anthropic.
+**Build from source.** On Windows, use `Build-Once.cmd` for the graphical builder, or run `powershell.exe -NoProfile -File .\scripts\Build-Launcher.ps1 -Headless`. Build requirements: Windows PowerShell, the 64-bit .NET Framework compiler, and Python. Verified preview output goes to `dist/` only after the offline suite passes. A matching checksum does not authenticate the publisher.
+
+[Architecture](docs/ARCHITECTURE.md) · [Daily use](docs/DAILY-USE.md) · [Security](SECURITY.md) · [License](LICENSE)
+
+## راهنمای فارسی
+
+برای دریافت نسخه آزمایشی، [صفحه انتشارها](https://github.com/Vaumis/VDL/releases) را باز کنید و فایل ZIP نسخه را از بخش Assets بگیرید؛ فایل‌های Source code بسته اجرایی نیستند. هش ZIP و فایل اجرایی را با مقادیر درج‌شده مقایسه کنید. تطابق هش جایگزین امضای ناشر نیست.
+
+**VDL (لانچر توسعه VAUMIS)** برای بررسی و اجرای ابزارهای رسمی Codex و Claude Code در ویندوز است. خودش مدل، حساب یا اشتراک ارائه نمی‌دهد. پوشهٔ پروژه را در «خانه» انتخاب کنید، برای ابزار موردنظر «اتصال» را بزنید و فقط پس از تأیید بررسی‌ها «اجرای ابزار» را انتخاب کنید. بررسی‌ها به ترتیب صف اجرا می‌شوند و هیچ ابزار یا درخواست مدلی خودکار اجرا نمی‌شود.
+
+«بررسی شبکه موفق» به معنی دسترسی قطعی به حساب یا مدل نیست. خطای `403` به معنی ردشدن درخواست است و علت آن را مشخص نمی‌کند. ورود رایگان به وب‌سایت Claude هم دسترسی به Claude Code را فعال نمی‌کند. نسخهٔ آزمایشی فعلی امضای ناشر ندارد و نسخهٔ پایدار عمومی نیست.
+
+## Historical previews
+
+## 2.4.0 preview
+Includes a dedicated proposed Launch Mark vector icon and in-app stable release discovery. Download/staging is disabled until a trusted publisher identity is enrolled. [Update design](docs/IN-APP-UPDATES.md) · [Brand and signing](docs/BRAND-AND-SIGNING.md). No public Authenticode signature or stable release yet.
+
+## 2.4.1 preview
+The owner accepted the independent launcher mark. Persistent shortcut activation and rollback on process-start failure are implemented and tested with synthetic files. Trusted publisher enrollment is still required; no signed update or stable release is claimed. [Latest verified CI](https://github.com/Vaumis/VDL/actions/runs/47130303225).
+
+## 2.4.2 preview
+Native Claude Code discovery and conservative local authentication classification, official setup links and explicit access-denial diagnostics. [Verified Windows CI](https://github.com/Vaumis/VDL/actions/runs/47132125152). Real Claude account access, actual signed update and production signing remain release blockers.
+
+## 2.4.3 preview
+[Verified Windows build](https://github.com/Vaumis/VDL/actions/runs/47133044316): 199 offline/installation assertions, local readiness report, and unsigned MSIX packaging proof. See [Store packaging and device acceptance](docs/STORE-AND-DEVICE-ACCEPTANCE.md). Synthetic-identity MSIX is not installable production distribution. Store registration and certification, signed standalone updates, and live device acceptance remain pending.
+
+## 2.4.4 preview
+Use **Device readiness** in the sidebar to inspect local tool presence and copy a sanitized report without running a downloaded PowerShell script. [Verified Windows build](https://github.com/Vaumis/VDL/actions/runs/47142758067): 211 assertions. Actual Claude/desktop service access and public signing remain unverified.
+
+## 2.4.5 preview
+Six-page workspace, simpler primary actions, independent client inventory, collapsible advanced settings and automatic release metadata checks. Update is enabled only for a fresh candidate with enrolled publisher trust; install requires additional integrity and signature verification. [Verified Windows build](https://github.com/Vaumis/VDL/actions/runs/47144875706): 224 assertions. [Workspace and update UX](docs/WORKSPACE-2.4.5.md). No production signature or actual signed update yet.
+
+## 2.4.6 preview
+Updates, appearance, language, automatic release checks, and diagnostics are consolidated in Settings. English, Persian RTL content, and German UI text, with explicit preference saving and backward compatibility. [Verified Windows CI](https://github.com/Vaumis/VDL/actions/runs/47145736655): 238 assertions. [Settings and localization](docs/SETTINGS-LOCALIZATION.md). Technical diagnostics and external client text retain original language; no signed update or certified release yet.
+
+## 2.4.9 handoff
+16 language choices, consolidated settings, graphical preview installation and state-dependent unsigned preview notices. [Current preview index](docs/preview-channel.json), [handoff and acceptance](docs/HANDOFF-2.4.9.md), [CI](https://github.com/Vaumis/VDL/actions/runs/47150520297). No automatic unsigned executable installation.
