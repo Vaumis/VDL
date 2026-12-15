@@ -85,7 +85,7 @@ namespace VaumisDevLauncher
         private readonly WorkspaceButton cancelGlobal=new WorkspaceButton{Text="Cancel",Size=new Size(148,42),Visible=false};
         private readonly Label desktopHint=new Label();
         private readonly bool offlineMode;
-        private bool inventoryRunning,inventoryKnown,inventoryCodex,inventoryClaude,launchPending;
+        private bool inventoryRunning,inventoryKnown,inventoryCodex,inventoryClaude,inventoryOpenBot,launchPending;
         private int inventoryGeneration,networkNotificationPending;
         private DateTime inventoryDue=DateTime.MaxValue;
         private string connectionTone="neutral";
@@ -780,7 +780,7 @@ namespace VaumisDevLauncher
         private void RequestInventory()
         {
             if(offlineMode||closing)return;
-            inventoryGeneration++;inventoryKnown=false;inventoryCodex=inventoryClaude=false;
+            inventoryGeneration++;inventoryKnown=false;inventoryCodex=inventoryClaude=inventoryOpenBot=false;
             inventoryDue=DateTime.UtcNow.AddMilliseconds(350);
             RefreshClients();
         }
@@ -794,10 +794,10 @@ namespace VaumisDevLauncher
                 bool[] result=await Task.Run(delegate
                 {
                     string path=CliPathGuard.CurrentSearchPath(Environment.GetEnvironmentVariable("PATH"),project),home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    return new[]{CliPathGuard.ResolveInstalled("codex",project,path,home)!=null,CliPathGuard.ResolveInstalled("claude",project,path,home)!=null};
+                    return new[]{CliPathGuard.ResolveInstalled("codex",project,path,home)!=null,CliPathGuard.ResolveInstalled("claude",project,path,home)!=null,OpenBotDesktop.Installed()};
                 });
                 if(closing||generation!=inventoryGeneration)return;
-                inventoryKnown=true;inventoryCodex=result[0];inventoryClaude=result[1];RefreshClients();
+                inventoryKnown=true;inventoryCodex=result[0];inventoryClaude=result[1];inventoryOpenBot=result[2];RefreshClients();
             }
             catch(Exception){if(!closing&&generation==inventoryGeneration){inventoryKnown=false;Write("Local inventory unavailable.");RefreshClients();}}
             finally{inventoryRunning=false;}
@@ -806,6 +806,7 @@ namespace VaumisDevLauncher
         {
             try
             {
+                RenderOpenBotInventory();
                 bool codex=inventoryCodex,claude=inventoryClaude;
                 if(codexState.Route!=null&&codexState.Guard.IsFresh()&&codexState.Exe!=null)codex=true;
                 if(claudeState.Route!=null&&claudeState.Guard.IsFresh()&&claudeState.Exe!=null)claude=true;
@@ -870,8 +871,7 @@ namespace VaumisDevLauncher
             string output=info.StandardOutput??info.Output??"";
             if(output.Length==0||output.Length>24001)return null;
             var rows=System.Text.RegularExpressions.Regex.Matches(output,
-                @"^[ 	]*ProxyCommandLineOptions[ 	]{2,}(?<state>Enabled|Disabled)[ 	]*
-?$",
+                @"^[ \t]*ProxyCommandLineOptions[ \t]{2,}(?<state>Enabled|Disabled)[ \t]*\r?$",
                 System.Text.RegularExpressions.RegexOptions.Multiline|System.Text.RegularExpressions.RegexOptions.CultureInvariant|System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if(rows.Count!=1)return null;
             return String.Equals(rows[0].Groups["state"].Value,"Enabled",StringComparison.OrdinalIgnoreCase);
@@ -1011,7 +1011,7 @@ namespace VaumisDevLauncher
                 EndActivity(outcome);installingClaude=false;active=null;own.Dispose();
                 if(!closing){cancel.Enabled=false;RequestInventory();RenderUpdate();}
             }
-            if(installed&&!closing&&tool.SelectedIndex==1)BeginScan();
+            if(installed&&!closing&&!openBotSelected&&tool.SelectedIndex==1)BeginScan();
         }
         private void OpenSetup(string name)
         {
@@ -1088,7 +1088,7 @@ namespace VaumisDevLauncher
             bool codexSelected=tool.Text=="Codex CLI";
             if(openAiActions!=null)openAiActions.Visible=!openBotSelected&&codexSelected;
             if(anthropicActions!=null)anthropicActions.Visible=!openBotSelected&&!codexSelected;
-            ((WorkspacePage)pages["Home"]).SetPersistentRail(!codexSelected);
+            ((WorkspacePage)pages["Home"]).SetPersistentRail(!openBotSelected&&!codexSelected);
             ((WorkspacePage)pages["Clients"]).SetPersistentRail(!codexSelected);
             SyncHomeProgress();
             if(managedCliPreview)
@@ -1096,16 +1096,17 @@ namespace VaumisDevLauncher
                 codexDisconnect.AccessibleDescription=claudeDisconnect.AccessibleDescription=L("Exit active work in the official client first. Disconnect will stop all remaining launcher-owned processes for this CLI.");
                 desktopStopMonitoring.AccessibleDescription=claudeDesktopStopMonitoring.AccessibleDescription=L("Stops launcher checks. Does not close the desktop app.");
             }
-            desktopHint.Visible=codexSelected&&mode.Text=="Manual";
-            status.Visible=!idle&&!desktopChecking&&!activityRunning;
+            desktopHint.Visible=!openBotSelected&&codexSelected&&mode.Text=="Manual";
+            status.Visible=!openBotSelected&&!idle&&!desktopChecking&&!activityRunning;
             readinessSummary.Visible=false;
             bool claudeSignInHelp=!codexSelected&&claudeState.Stage=="Sign-in unconfirmed";
-            missingClientSetup.Visible=idle&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible||claudeSignInHelp);
+            missingClientSetup.Visible=!openBotSelected&&idle&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible||claudeSignInHelp);
             bool claudePolicyBlocked=!codexSelected&&ClaudeInstallPolicyBlocked();
-            installClaude.Visible=installClaudeDetails.Visible=idle&&!codexSelected&&!claudePolicyBlocked&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible);
+            bool showInstall=idle&&!codexSelected&&!claudePolicyBlocked&&(CurrentCheck.Stage=="Client discovery failed"||CurrentCheck.RepairEligible);
+            installClaudeDetails.Visible=showInstall;installClaude.Visible=!openBotSelected&&showInstall;
             installClaude.Enabled=installClaudeDetails.Enabled=idle&&!codexSelected&&!claudePolicyBlocked&&mode.Text=="System";
             claudeSetupDetails.Visible=idle&&(claudePolicyBlocked||claudeSignInHelp);
-            repairNow.Visible=repairDetails.Visible=idle&&CurrentCheck.RepairEligible;repairNow.Enabled=repairDetails.Enabled=idle&&ValidRouteInput(mode.Text,proxy.Text);
+            repairDetails.Visible=idle&&CurrentCheck.RepairEligible;repairNow.Visible=!openBotSelected&&idle&&CurrentCheck.RepairEligible;repairNow.Enabled=repairDetails.Enabled=idle&&ValidRouteInput(mode.Text,proxy.Text);
             desktopHome.Enabled=desktopDetailsOpen.Enabled=desktop.Enabled=DesktopCanOpen();desktopCheck.Enabled=desktopDetailsCheck.Enabled=CanRequestCheck(CheckTarget.CodexDesktop);
             desktopStopMonitoring.Enabled=managedCliPreview&&!closing&&!codexDesktopMonitoringStopped&&(desktopChecking||desktopRefresh!=null||desktopVerifiedRoute!=null||desktopActivationPending!=null);
             launch.Enabled=CanOpenCli(CurrentCheck);
@@ -2159,6 +2160,14 @@ namespace VaumisDevLauncher
             openBotRoute=null;openBotTone="neutral";openBotEvidence="Not checked";
         }
 
+        private void RenderOpenBotInventory()
+        {
+            string state=openBotEvidence;
+            if(state=="Not checked"&&inventoryKnown)
+                state=inventoryOpenBot?"Installed • sign-in and service access not verified":"Not found • review official setup";
+            SetToolState(openBotClientState,openBotOperation!=null?"busy":openBotTone,state);
+        }
+
         private void RenderOpenBot()
         {
             bool busy=openBotOperation!=null;
@@ -2179,14 +2188,10 @@ namespace VaumisDevLauncher
             string caption=busy?"Cancel":ready?(openBotCatalog.Checked?"Network connected":"Readiness checks passed"):"Connect";
             SetStatusButton(openBotCheck,tone,caption,"OpenBot");
             openBotCheck.AccessibleDescription=L(busy?"Cancel":openBotEvidence);
-            foreach(var label in new[]{openBotState,openBotDetails,openBotClientState})
+            RenderOpenBotInventory();
+            foreach(var label in new[]{openBotState,openBotDetails})
                 SetToolState(label,tone,openBotEvidence);
-            if(openBotSelected)
-            {
-                desktopHint.Visible=homeSession.Visible=status.Visible=false;
-                missingClientSetup.Visible=repairNow.Visible=installClaude.Visible=false;
-                connectionTone=tone;
-            }
+            if(openBotSelected)connectionTone=tone;
         }
 
         private async void CheckOpenBot(bool launchApp)
@@ -2557,7 +2562,7 @@ namespace VaumisDevLauncher
                     if(offerInstall&&!offlineMode&&tool.SelectedIndex==1&&mode.Text=="System"&&owner.Stage=="Client discovery failed"){ShowPage("Connection");InstallMissingClaude();}
                 }
             }
-            if(openReady&&!closing&&!offlineMode&&active==null&&owner.Guard.IsFresh()&&tool.SelectedIndex==(selectedTool=="codex"?0:1))Launch();
+            if(openReady&&!openBotSelected&&!closing&&!offlineMode&&active==null&&owner.Guard.IsFresh()&&tool.SelectedIndex==(selectedTool=="codex"?0:1))Launch();
         }
         internal static string SelfTestTrace;
         private static void TraceTest(string stage)
@@ -2652,7 +2657,9 @@ namespace VaumisDevLauncher
                 if(SafeWinGetVersion(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput="user=secret"})!="unrecognized")return false;
                 if(SafeWinGetVersion(new ProbeResult{ExitCode=1,OutputComplete=true,StandardOutput="v1.11.350"})!="unverified")return false;
                 const string policyFixture="Admin Setting                     State\r\nProxyCommandLineOptions           Disabled\r\nDefaultProxy                      https://example.invalid/private?token=secret\r\n";
+                TraceTest("WinGet policy: exact match on both CRLF and LF output");
                 if(WinGetProxyOptionState(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput=policyFixture})!=false)return false;
+                if(WinGetProxyOptionState(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput=policyFixture.Replace("\r\n","\n")})!=false)return false;
                 if(WinGetProxyOptionState(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput=policyFixture.Replace("Disabled","Enabled")})!=true)return false;
                 if(WinGetProxyOptionState(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput=policyFixture.Replace("Disabled","Désactivé")})!=null)return false;
                 if(WinGetProxyOptionState(new ProbeResult{ExitCode=0,OutputComplete=true,StandardOutput=policyFixture.Replace("ProxyCommandLineOptions","WrongProxyCommandLineOptions")})!=null)return false;

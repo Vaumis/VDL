@@ -33,6 +33,12 @@ namespace VaumisDevLauncher
             }
         }
 
+        internal static bool Installed()
+        {
+            try { return File.Exists(Executable); }
+            catch (IOException) { return false; }
+        }
+
         private static bool Running()
         {
             Process[] found = Process.GetProcessesByName("OpenBot");
@@ -50,8 +56,9 @@ namespace VaumisDevLauncher
         internal static bool Trusted(ProbeResult result)
         {
             if (result == null || result.TimedOut || !result.OutputComplete || result.ExitCode != 0) return false;
-            string name = (result.StandardOutput ?? "").Trim();
-            return name == "SYNTHETIFY LABS" || name == Publisher;
+            string encoded = (result.StandardOutput ?? "").Trim();
+            return encoded == Convert.ToBase64String(Encoding.UTF8.GetBytes("SYNTHETIFY LABS")) ||
+                encoded == Convert.ToBase64String(Encoding.UTF8.GetBytes(Publisher));
         }
 
         private static bool CheckSignature(string path, CancellationToken token)
@@ -61,8 +68,8 @@ namespace VaumisDevLauncher
                 "$ErrorActionPreference='Stop';" +
                 "$s=Microsoft.PowerShell.Security\\Get-AuthenticodeSignature -LiteralPath $env:VDL_VERIFY_FILE;" +
                 "if($s.Status -ne 'Valid' -or !$s.SignerCertificate){exit 1};" +
-                "[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);" +
-                "[Console]::Write($s.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false))";
+                "$n=$s.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false);" +
+                "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($n))";
             string root = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0");
             var psi = new ProcessStartInfo(Path.Combine(root, "powershell.exe"),
                 "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))

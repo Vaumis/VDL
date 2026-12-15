@@ -12,6 +12,9 @@ internal static class OpenBotDesktopTests
         count++;
     }
 
+    private static string Signer(string value)
+    { return Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(value)); }
+
     private static int Main()
     {
         string before = Environment.GetEnvironmentVariable("HTTPS_PROXY");
@@ -30,11 +33,12 @@ internal static class OpenBotDesktopTests
             Check(direct.EnvironmentVariables[key] == null, "clean child: " + key);
         Check(app.EnvironmentVariables["HTTPS_PROXY"] == url && Environment.GetEnvironmentVariable("HTTPS_PROXY") == before,
             "isolated launch environments");
-        var sig = new ProbeResult { ExitCode = 0, OutputComplete = true, StandardOutput = OpenBotDesktop.Publisher };
+        var sig = new ProbeResult { ExitCode = 0, OutputComplete = true, StandardOutput = Signer(OpenBotDesktop.Publisher) };
         Check(OpenBotDesktop.Trusted(sig), "expected signer");
-        sig.StandardOutput += " Impostor";
+        sig.StandardOutput = Signer(OpenBotDesktop.Publisher + " Impostor");
         Check(!OpenBotDesktop.Trusted(sig), "reject partial match");
-        sig.StandardOutput = "SYNTHETIFY LABS";
+        sig.StandardOutput = Signer("SYNTHETIFY LABS");
+        Check(OpenBotDesktop.Trusted(sig), "short signer");
         sig.ExitCode = 1;
         Check(!OpenBotDesktop.Trusted(sig), "signature validation failure");
         sig.ExitCode = 0; sig.TimedOut = true;
