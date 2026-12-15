@@ -15,6 +15,10 @@ namespace VaumisDevLauncher
         internal static bool IsRtl(string code){return code=="fa"||code=="he"||code=="ar";}
         private static readonly Dictionary<string,string[]> International=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot launch requested.",new[]{"Démarrage d’OpenBot demandé.","Inicio de OpenBot solicitado.","נשלחה בקשה להפעלת OpenBot.","Запрошен запуск OpenBot.","已请求启动 OpenBot。","已要求啟動 OpenBot。","OpenBot の起動を要求しました。","OpenBot 실행 요청됨.","تم طلب تشغيل OpenBot.","Abertura do OpenBot solicitada.","OpenBot başlatma isteği gönderildi.","OpenBot शुरू करने का अनुरोध भेजा गया।","Avvio di OpenBot richiesto."}},
+            {"OpenBot publisher not verified.",new[]{"Éditeur OpenBot non vérifié.","Editor de OpenBot sin verificar.","המפרסם של OpenBot לא אומת.","Издатель OpenBot не подтверждён.","未验证 OpenBot 发布者。","未驗證 OpenBot 發行者。","OpenBot の発行元を確認できません。","OpenBot 게시자 미확인.","لم يتم التحقق من ناشر OpenBot.","Editor do OpenBot não verificado.","OpenBot yayıncısı doğrulanamadı.","OpenBot प्रकाशक सत्यापित नहीं है।","Autore di OpenBot non verificato."}},
+            {"OpenBot is running. Quit it before changing its route.",new[]{"Fermez OpenBot avant de changer de route.","Cierra OpenBot antes de cambiar la ruta.","יש לסגור את OpenBot לפני שינוי הנתיב.","Закройте OpenBot перед сменой маршрута.","请先退出 OpenBot 再更改路由。","請先結束 OpenBot 再變更路由。","経路変更前に OpenBot を終了してください。","경로 변경 전 OpenBot을 종료하세요.","أغلق OpenBot قبل تغيير المسار.","Feche o OpenBot antes de mudar a rota.","Rotayı değiştirmeden önce OpenBot’u kapatın.","रूट बदलने से पहले OpenBot बंद करें।","Chiudi OpenBot prima di cambiare percorso."}},
+            {"Check OpenRouter HTTPS",new[]{"Tester HTTPS vers OpenRouter","Probar HTTPS de OpenRouter","בדיקת HTTPS ל-OpenRouter","Проверить HTTPS OpenRouter","检查 OpenRouter HTTPS","檢查 OpenRouter HTTPS","OpenRouter の HTTPS を確認","OpenRouter HTTPS 확인","فحص اتصال HTTPS بـ OpenRouter","Verificar HTTPS do OpenRouter","OpenRouter HTTPS bağlantısını denetle","OpenRouter HTTPS जाँचें","Verifica HTTPS di OpenRouter"}},
             {"Claude Code requires an eligible Claude plan.",new[]{"Claude Code nécessite une offre Claude compatible.","Claude Code requiere un plan de Claude compatible.","כדי להשתמש ב-Claude Code נדרשת תוכנית Claude מתאימה.","Для Claude Code нужен подходящий тариф Claude.","Claude Code 需要符合条件的 Claude 套餐。","Claude Code 需要符合資格的 Claude 方案。","Claude Code の利用には対象の Claude プランが必要です。","Claude Code를 사용하려면 지원되는 Claude 요금제가 필요합니다.","يتطلب Claude Code خطة Claude مؤهلة.","O Claude Code requer um plano Claude compatível.","Claude Code için uygun bir Claude planı gerekir.","Claude Code के लिए पात्र Claude प्लान चाहिए।","Claude Code richiede un piano Claude idoneo."}},
             {"Queued",new[]{"En attente","En cola","בתור","В очереди","已排队","已排入佇列","待機中","대기 중","في قائمة الانتظار","Na fila","Sırada","कतार में","In coda"}},
             {"Cancel queued check",new[]{"Annuler la vérification en attente","Cancelar comprobación en cola","ביטול בדיקה בתור","Отменить проверку в очереди","取消排队检查","取消佇列中的檢查","待機中の確認を取り消す","대기 중인 검사 취소","إلغاء الفحص في قائمة الانتظار","Cancelar verificação em fila","Sıradaki kontrolü iptal et","कतार में जाँच रद्द करें","Annulla controllo in coda"}},
@@ -339,6 +343,10 @@ namespace VaumisDevLauncher
         }
         private static readonly Dictionary<string,string[]> Map=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot launch requested.",new[]{"درخواست اجرای OpenBot به ویندوز ارسال شد.","OpenBot-Start angefordert."}},
+            {"OpenBot publisher not verified.",new[]{"امضای ناشر OpenBot تأیید نشد.","OpenBot-Herausgeber nicht verifiziert."}},
+            {"OpenBot is running. Quit it before changing its route.",new[]{"OpenBot باز است. برای تغییر مسیر، ابتدا کاملاً از آن خارج شوید.","OpenBot läuft. Vor dem Routenwechsel beenden."}},
+            {"Check OpenRouter HTTPS",new[]{"بررسی اتصال HTTPS به OpenRouter","OpenRouter-HTTPS prüfen"}},
             {"Claude Code CLI",new[]{"Claude Code CLI","Claude Code CLI"}},
             {"Select Claude Code CLI",new[]{"انتخاب Claude Code CLI","Claude Code CLI auswählen"}},
             {"Open Claude Code CLI",new[]{"اجرای Claude Code CLI","Claude Code CLI öffnen"}},

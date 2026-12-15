@@ -45,6 +45,11 @@ namespace VaumisDevLauncher
                     else if(Glyph=="Settings"){g.DrawEllipse(p,4,4,12,12);g.DrawEllipse(p,8,8,4,4);for(int i=0;i<8;i++){double t=i*Math.PI/4;g.DrawLine(p,(float)(10+6*Math.Cos(t)),(float)(10+6*Math.Sin(t)),(float)(10+9*Math.Cos(t)),(float)(10+9*Math.Sin(t)));}}
                     else if(Glyph=="Launch"){g.DrawLines(p,new[]{new Point(5,3),new Point(16,10),new Point(5,17),new Point(5,3)});}
                     else if(Glyph=="Theme"){g.DrawEllipse(p,6,6,8,8);for(int i=0;i<8;i++){double t=i*Math.PI/4;g.DrawLine(p,(float)(10+6*Math.Cos(t)),(float)(10+6*Math.Sin(t)),(float)(10+9*Math.Cos(t)),(float)(10+9*Math.Sin(t)));}}
+                    else if(Glyph=="OpenBot")
+                    {
+                        using(var frame=Rounded(new Rectangle(2,5,16,12),4))g.DrawPath(p,frame);
+                        g.DrawLine(p,10,2,10,5);g.DrawLine(p,7,10,7,12);g.DrawLine(p,13,10,13,12);
+                    }
                     else if(Glyph=="Claude"){g.DrawLine(p,3,10,17,10);g.DrawLine(p,10,3,10,17);g.DrawLine(p,5,5,15,15);g.DrawLine(p,15,5,5,15);}
                     else if(Glyph=="Check"){g.DrawLines(p,new[]{new Point(3,10),new Point(8,15),new Point(17,5)});}
                     else if(Glyph=="Plug"){g.DrawLine(p,7,2,7,7);g.DrawLine(p,13,2,13,7);g.DrawLines(p,new[]{new Point(4,7),new Point(16,7),new Point(16,11),new Point(10,15),new Point(4,11),new Point(4,7)});g.DrawLine(p,10,15,10,19);}
@@ -108,7 +113,7 @@ namespace VaumisDevLauncher
             TextRenderer.DrawText(e.Graphics,Text,Font,text,fg,flags);
             if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(ClientRectangle,-4,-4),fg,bg);
         }
-        // One symmetric content axis for both provider cards, independent of reading direction.
+        // One symmetric content axis for all provider cards, independent of reading direction.
         internal static Rectangle[] ClientLayout(Size size,float scale,int titleHeight,int providerHeight,bool rtl)
         {
             int inset=Math.Max(4,(int)Math.Round(12*scale));
@@ -142,7 +147,7 @@ namespace VaumisDevLauncher
                 using(Brush brush=!Dark&&!SystemInformation.HighContrast&&Enabled? (Brush)new LinearGradientBrush(ClientRectangle,ControlPaint.Light(bg,0.07f),bg,90f):new SolidBrush(bg))e.Graphics.FillPath(brush,path);
                 using(var pen=new Pen(border,SelectedClient?2f:1f))e.Graphics.DrawPath(pen,path);
             }
-            Color glyph=hc?fg:Glyph=="Claude"?(Dark?Color.FromArgb(226,168,139):Color.FromArgb(153,81,49)):accent;
+            Color glyph=hc?fg:Glyph=="OpenBot"?(Dark?Color.FromArgb(201,165,240):Color.FromArgb(118,68,167)):Glyph=="Claude"?(Dark?Color.FromArgb(226,168,139):Color.FromArgb(153,81,49)):accent;
             using(var secondary=new Font("Segoe UI",9F))
             {
                 Rectangle[] layout=ClientLayout(ClientSize,scale,Font.Height+2*unit,secondary.Height+2*unit,rtl);

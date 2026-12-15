@@ -18,6 +18,10 @@ A Windows companion for the official **Codex** and **Claude Code** clients. It c
 4. Select **Open** only after the check passes. The launcher never submits a model prompt.
 5. If necessary, check **Settings → Connection**. Desktop clients use their own Windows network configuration and do not inherit the launcher's manual CLI proxy.
 
+## OpenBot Desktop (source branch only)
+
+Select the third card in **Home**. VDL checks the standard per-user installation, its Windows signature and the selected child route. For OpenRouter, tick **Check OpenRouter HTTPS** before **Connect** to also require HTTP 200 from the public model catalog (no key or inference). Use **Open** after verification. Close an existing OpenBot yourself first. This is not part of the published 2.4.50 archive. [Scope and Windows acceptance](docs/OPENBOT.md).
+
 ## What the indicators mean
 
 | Result | What it confirms |
@@ -42,6 +46,8 @@ Claude web chat and Claude Code are separate. A Free chat login does not unlock 
 **VDL (لانچر توسعه VAUMIS)** برای بررسی و اجرای ابزارهای رسمی Codex و Claude Code در ویندوز است. خودش مدل، حساب یا اشتراک ارائه نمی‌دهد. پوشهٔ پروژه را در «خانه» انتخاب کنید، برای ابزار موردنظر «اتصال» را بزنید و فقط پس از تأیید بررسی‌ها «اجرای ابزار» را انتخاب کنید. بررسی‌ها به ترتیب صف اجرا می‌شوند و هیچ ابزار یا درخواست مدلی خودکار اجرا نمی‌شود.
 
 «بررسی شبکه موفق» به معنی دسترسی قطعی به حساب یا مدل نیست. خطای `403` به معنی ردشدن درخواست است و علت آن را مشخص نمی‌کند. ورود رایگان به وب‌سایت Claude هم دسترسی به Claude Code را فعال نمی‌کند. نسخهٔ آزمایشی فعلی امضای ناشر ندارد و نسخهٔ پایدار عمومی نیست.
+
+در این شاخه، در «خانه» کارت سوم **OpenBot** را انتخاب کنید. اگر از OpenRouter استفاده می‌کنید، «بررسی اتصال HTTPS به OpenRouter» را علامت بزنید. «اتصال» را بزنید و بعد از بررسی، «اجرای ابزار» را انتخاب کنید. اگر OpenBot از قبل باز است، ابتدا خودتان کاملاً از آن خارج شوید. این تغییر هنوز در فایل منتشرشدهٔ ۲٫۴٫۵۰ نیست.
 
 ## Historical previews
 

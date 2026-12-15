@@ -22,6 +22,16 @@ namespace VaumisDevLauncher
         private readonly WorkspaceScrollRail logRail=new WorkspaceScrollRail{AccessibleName="Diagnostic report scroll"};
         private Control proxyRouteRow;
         private readonly WorkspaceButton chooseCodex=new WorkspaceButton{Text="Codex",Provider="OpenAI",Glyph="Clients"},chooseClaude=new WorkspaceButton{Text="Claude Code CLI",Provider="Anthropic",Glyph="Claude"};
+        private readonly WorkspaceButton chooseOpenBot=new WorkspaceButton{Text="OpenBot",Provider="Synthetify Labs",Glyph="OpenBot"};
+        private readonly WorkspaceButton openBotCheck=new WorkspaceButton{Text="Connect",Glyph="Plug"},openBotOpen=new WorkspaceButton{Text="Open selected client",Glyph="Launch",Enabled=false};
+        private readonly CheckBox openBotCatalog=new CheckBox{Text="Check OpenRouter HTTPS",AutoSize=true};
+        private readonly Label openBotState=new Label(),openBotDetails=new Label(),openBotClientState=new Label();
+        private readonly RouteSessionGuard openBotGuard=new RouteSessionGuard(120000);
+        private TableLayoutPanel projectPanel,openBotActions,clientDiagnostics,clientSummary,openBotDiagnostics;
+        private CancellationTokenSource openBotOperation;
+        private RouteProfile openBotRoute;
+        private string openBotEvidence="Not checked",openBotTone="neutral";
+        private bool openBotSelected;
         private readonly WorkspaceButton cancelDetails=new WorkspaceButton{Text="Cancel"};
         private readonly Label readinessSummary=new Label(),homeSession=new Label(),diagnosticStatus=new Label();
         private readonly Label activityOwner=new Label(),activityStep=new Label(),activityElapsed=new Label(),homeActivity=new Label(),homeActivityOwner=new Label(),homeActivityElapsed=new Label();
@@ -226,14 +236,14 @@ namespace VaumisDevLauncher
             var home=NewPage("Home","Ready to build.","Choose your tool and start developing.");
             // One canonical tool selection; native accessible buttons are the visible selection surface.
             tool.Visible=false;tool.TabStop=false;home.Controls.Add(tool,0,home.RowCount++);home.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var choices=new TableLayoutPanel{ColumnCount=2,RowCount=1,AutoSize=true,Dock=DockStyle.Top,Margin=new Padding(0,0,0,16)};
-            choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-            foreach(var choice in new[]{chooseCodex,chooseClaude}){choice.Dock=DockStyle.Fill;choice.Height=112;choice.MinimumSize=new Size(0,112);choice.Font=new Font("Segoe UI Semibold",13F);choice.Margin=new Padding(3);choice.AccessibleName=choice.Text+" — "+choice.Provider;}
-            choices.Controls.Add(chooseCodex,0,0);choices.Controls.Add(chooseClaude,1,0);
-            chooseCodex.Click+=delegate{if(CanSwitchProvider())tool.SelectedIndex=0;};chooseClaude.Click+=delegate{if(CanSwitchProvider())tool.SelectedIndex=1;};
+            var choices=new TableLayoutPanel{ColumnCount=3,RowCount=1,AutoSize=true,Dock=DockStyle.Top,Margin=new Padding(0,0,0,16)};
+            for(int col=0;col<3;col++)choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/3));
+            foreach(var choice in new[]{chooseCodex,chooseClaude,chooseOpenBot}){choice.Dock=DockStyle.Fill;choice.Height=112;choice.MinimumSize=new Size(0,112);choice.Font=new Font("Segoe UI Semibold",13F);choice.Margin=new Padding(3);choice.AccessibleName=choice.Text+" — "+choice.Provider;}
+            choices.Controls.Add(chooseCodex,0,0);choices.Controls.Add(chooseClaude,1,0);choices.Controls.Add(chooseOpenBot,2,0);
+            chooseCodex.Click+=delegate{SelectProvider(0);};chooseClaude.Click+=delegate{SelectProvider(1);};chooseOpenBot.Click+=delegate{SelectProvider(2);};
             AddWide(home,choices);
             ConfigureLabel(selectedClient,"Installation not checked.");selectedClient.Tag="muted";
-            var projectCard=Card();
+            var projectCard=Card();projectPanel=projectCard;
             var project=new TableLayoutPanel{ColumnCount=2,RowCount=1,AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0),Tag="card"};
             project.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));project.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var pathField=new WorkspacePathField(folder){Dock=DockStyle.Fill,Margin=new Padding(0,0,6,0),Tag="card"};
@@ -268,6 +278,15 @@ namespace VaumisDevLauncher
             codexDisconnect.Click+=delegate{if(!RemoveQueuedCheck(CheckTarget.CodexCli))DisconnectOwnedCli("codex");};
             claudeDisconnect.Click+=delegate{if(!RemoveQueuedCheck(CheckTarget.ClaudeCli))DisconnectOwnedCli("claude");};
             AddWide(home,anthropicActions);
+            openBotActions=ToolGroup(3,false);
+            AddToolRow(openBotActions,0,"OpenBot",openBotCheck,openBotOpen,null);
+            AddToolState(openBotActions,1,openBotState);
+            openBotActions.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            openBotActions.Controls.Add(openBotCatalog,0,2);openBotActions.SetColumnSpan(openBotCatalog,3);
+            AddWide(home,openBotActions);
+            openBotCatalog.CheckedChanged+=delegate{ResetOpenBot();RenderWorkspaceState();};
+            openBotCheck.Click+=delegate{CheckOpenBot(false);};
+            openBotOpen.Click+=delegate{CheckOpenBot(true);};
             claudeDesktopStopMonitoring.Click+=delegate{if(!RemoveQueuedCheck(CheckTarget.ClaudeDesktop))StopClaudeDesktopMonitoring();};
             claudeDesktopOpen.Click+=delegate{OpenClaudeDesktop();};
             claudeDesktopInventoryButton.Click+=delegate{RequestConnection(CheckTarget.ClaudeDesktop);};
@@ -282,13 +301,19 @@ namespace VaumisDevLauncher
             ConfigureLabel(desktopHint,"Desktop uses its own network settings. CLI checks are separate.");desktopHint.Tag="muted";AddWide(home,desktopHint);
             cancel.Dock=DockStyle.Top;cancel.Visible=false;cancel.Margin=new Padding(3,2,3,4);AddWide(home,cancel);
             var routes=NewPage("Connection","Connection","");
-            var live=Card();AddTitle(live,"Live diagnostic activity");
+            openBotDiagnostics=Card();AddTitle(openBotDiagnostics,"OpenBot");
+            ConfigureLabel(openBotDetails,"Not checked");AddWide(openBotDiagnostics,openBotDetails);
+            var botHome=new WorkspaceButton{Text="Home"};botHome.Click+=delegate{ShowPage("Home");};
+            var botSettings=new WorkspaceButton{Text="Settings",Glyph="Settings"};
+            botSettings.Click+=delegate{ShowPage("Settings");ShowSettingsSection("Connection");};
+            AddWide(openBotDiagnostics,Actions(botHome,botSettings));AddWide(routes,openBotDiagnostics);
+            var live=Card();clientDiagnostics=live;AddTitle(live,"Live diagnostic activity");
             ConfigureLabel(activityOwner,"Not checked");activityOwner.Font=new Font("Segoe UI Semibold",11F);
             ConfigureLabel(activityElapsed,"00:00");activityElapsed.Tag="muted";
             var activityHeader=new FlowLayoutPanel{AutoSize=true,Dock=DockStyle.Top,WrapContents=false};activityHeader.Controls.Add(activityOwner);activityHeader.Controls.Add(activityElapsed);AddWide(live,activityHeader);
             ConfigureLabel(activityStep,"Ready to check");AddWide(live,activityStep);
             activityProgress.Minimum=0;activityProgress.Maximum=6;activityProgress.Height=12;activityProgress.MinimumSize=new Size(0,12);activityProgress.Dock=DockStyle.Top;activityProgress.Visible=false;activityProgress.AccessibleName="Connection check progress";AddWide(live,activityProgress);
-            var summaryCard=Card();AddTitle(summaryCard,"Connection summary");AddWide(summaryCard,selectedClient);AddWide(summaryCard,routeSummary);AddWide(summaryCard,phase);AddWide(summaryCard,sessionStatus);
+            var summaryCard=Card();clientSummary=summaryCard;AddTitle(summaryCard,"Connection summary");AddWide(summaryCard,selectedClient);AddWide(summaryCard,routeSummary);AddWide(summaryCard,phase);AddWide(summaryCard,sessionStatus);
             ConfigureLabel(diagnosticStatus,"Check the selected environment to begin.");AddWide(summaryCard,diagnosticStatus);
             var routeSettingsLink=new WorkspaceButton{Text="Settings",Glyph="Settings"};
             routeSettingsLink.Click+=delegate{ShowPage("Settings");ShowSettingsSection("Connection");};AddWide(summaryCard,Actions(routeSettingsLink));
@@ -323,14 +348,19 @@ namespace VaumisDevLauncher
 
             var clients=NewPage("Clients","Development clients","Local installation is separate from sign-in and service access.");
             var codex=Card();AddTitle(codex,"Codex CLI");ConfigureLabel(codexCard,"Installation not checked.");AddWide(codex,codexCard);
-            var useCodex=new WorkspaceButton{Text="Select Codex"};useCodex.Click+=delegate{if(CanSwitchProvider()){tool.SelectedIndex=0;ShowPage("Home");}};
+            var useCodex=new WorkspaceButton{Text="Select Codex"};useCodex.Click+=delegate{if(CanSwitchProvider()){SelectProvider(0);ShowPage("Home");}};
             var codexGuide=new WorkspaceButton{Text="Official setup"};codexGuide.Click+=delegate{OpenSetup("codex");};AddWide(codex,Actions(useCodex,codexGuide,desktop));AddWide(clients,codex);
             var claudeDesktopCard=Card();AddTitle(claudeDesktopCard,"Claude Desktop");
             ConfigureLabel(claudeDesktopClientsState,"Installation not checked.");AddWide(claudeDesktopCard,claudeDesktopClientsState);
             AddWide(claudeDesktopCard,Actions(claudeDesktopClientsCheck,claudeDesktopClientsOpen));AddWide(claudeDesktopCard,claudeDesktopClientsBar);AddWide(clients,claudeDesktopCard);
             var claude=Card();AddTitle(claude,"Claude Code CLI");ConfigureLabel(claudeCard,"Installation not checked.");AddWide(claude,claudeCard);
-            var useClaude=new WorkspaceButton{Text="Select Claude Code CLI"};useClaude.Click+=delegate{if(CanSwitchProvider()){tool.SelectedIndex=1;ShowPage("Home");}};
+            var useClaude=new WorkspaceButton{Text="Select Claude Code CLI"};useClaude.Click+=delegate{if(CanSwitchProvider()){SelectProvider(1);ShowPage("Home");}};
             var claudeGuide=new WorkspaceButton{Text="Official setup"};claudeGuide.Click+=delegate{OpenSetup("claude");};AddWide(claude,Actions(useClaude,claudeGuide));AddWide(clients,claude);
+            var botCard=Card();AddTitle(botCard,"OpenBot");ConfigureLabel(openBotClientState,"Not checked");AddWide(botCard,openBotClientState);
+            var useOpenBot=new WorkspaceButton{Text="Select this tool"};useOpenBot.Click+=delegate{if(CanSwitchProvider()){SelectProvider(2);ShowPage("Home");}};
+            var botSetup=new WorkspaceButton{Text="Official setup"};
+            botSetup.Click+=delegate{try{Process.Start(new ProcessStartInfo("https://openbot.run/download"){UseShellExecute=true});}catch(Exception){Write("[openbot] Could not open the official download page.");}};
+            AddWide(botCard,Actions(useOpenBot,botSetup));AddWide(clients,botCard);
             refreshClients.Text="Refresh local inventory";refreshClients.Click+=delegate{RequestInventory();};AddWide(clients,Actions(refreshClients));
             var settings=NewPage("Settings","Settings","Personalize the workspace. Preferences are saved only on request.");
             var tabButtons=new List<Button>();
@@ -403,6 +433,10 @@ namespace VaumisDevLauncher
             timer.Interval = 1000;
             timer.Tick += delegate
             {
+                if(openBotRoute!=null&&!openBotGuard.IsFresh())
+                {
+                    ResetOpenBot();openBotEvidence="Desktop verification expired. Recheck.";RenderWorkspaceState();
+                }
                 if(activityRunning)RenderActivityClock();
                 if(desktopActivationPending!=null&&desktopActivationPending.IsCompleted&&!desktopChecking){GC.KeepAlive(desktopActivationPending.Exception);desktopActivationPending=null;RenderUpdate();}
                 if(!inventoryRunning&&DateTime.UtcNow>=inventoryDue)RunInventory();
@@ -442,10 +476,10 @@ namespace VaumisDevLauncher
             }
             FormClosing += delegate(object sender,FormClosingEventArgs e) {
                 if(managedCliPreview&&e.CloseReason==CloseReason.UserClosing&&MayHaveOwnedCliProcesses()&&MessageBox.Show(this,L("Exit active work in the official clients first. Closing the launcher will stop remaining launcher-owned CLI processes."),L("Disconnect"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK){e.Cancel=true;return;}
-                closing = true; connectionQueue.Clear(); if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel(); StopCodexRefresh();StopClaudeRefresh(); desktopGuard.Invalidate();StopDesktopRefresh(); codexState.Guard.Invalidate();claudeState.Guard.Invalidate(); if (active != null) active.Cancel(); if(updateCheck!=null)updateCheck.Cancel(); foreach(var state in new[]{codexState,claudeState})if(state.SessionWatch!=null)state.SessionWatch.Cancel(); timer.Stop();activityAnimation.Stop(); ownedCli.Dispose();managedObservations.Clear(); };
+                closing = true; ResetOpenBot(); connectionQueue.Clear(); if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel(); StopCodexRefresh();StopClaudeRefresh(); desktopGuard.Invalidate();StopDesktopRefresh(); codexState.Guard.Invalidate();claudeState.Guard.Invalidate(); if (active != null) active.Cancel(); if(updateCheck!=null)updateCheck.Cancel(); foreach(var state in new[]{codexState,claudeState})if(state.SessionWatch!=null)state.SessionWatch.Cancel(); timer.Stop();activityAnimation.Stop(); ownedCli.Dispose();managedObservations.Clear(); };
             Disposed += delegate
             {
-                if (!offline) { NetworkChange.NetworkAddressChanged -= NetworkChanged; SystemEvents.PowerModeChanged -= PowerChanged; }
+                ResetOpenBot();if (!offline) { NetworkChange.NetworkAddressChanged -= NetworkChanged; SystemEvents.PowerModeChanged -= PowerChanged; }
                 if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel();
                 ownedCli.Dispose();timer.Dispose();activityAnimation.Dispose();
                 if(smallWindowIcon!=null)smallWindowIcon.Dispose();if(largeWindowIcon!=null)largeWindowIcon.Dispose();
@@ -495,7 +529,7 @@ namespace VaumisDevLauncher
                 foreach(var page in pages.Values)page.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;
                 foreach(var nav in navigation.Values){nav.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;nav.TextAlign=rtl?ContentAlignment.MiddleRight:ContentAlignment.MiddleLeft;}
                 foreach(var control in new Control[]{folder,proxy,log,tool,mode,theme,language})control.RightToLeft=RightToLeft.No;
-                chooseCodex.RightToLeft=chooseClaude.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;
+                chooseCodex.RightToLeft=chooseClaude.RightToLeft=chooseOpenBot.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;
                 foreach(var combo in new[]{(WorkspaceCombo)mode,(WorkspaceCombo)theme,(WorkspaceCombo)language}){combo.DisplayRtl=rtl;combo.Invalidate();}tool.Invalidate();
             }
             finally
@@ -836,7 +870,8 @@ namespace VaumisDevLauncher
             string output=info.StandardOutput??info.Output??"";
             if(output.Length==0||output.Length>24001)return null;
             var rows=System.Text.RegularExpressions.Regex.Matches(output,
-                @"^[ 	]*ProxyCommandLineOptions[ 	]{2,}(?<state>Enabled|Disabled)[ 	]*?$",
+                @"^[ 	]*ProxyCommandLineOptions[ 	]{2,}(?<state>Enabled|Disabled)[ 	]*
+?$",
                 System.Text.RegularExpressions.RegexOptions.Multiline|System.Text.RegularExpressions.RegexOptions.CultureInvariant|System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if(rows.Count!=1)return null;
             return String.Equals(rows[0].Groups["state"].Value,"Enabled",StringComparison.OrdinalIgnoreCase);
@@ -1049,10 +1084,10 @@ namespace VaumisDevLauncher
         {
             RefreshOwnedCliControls();
             bool idle=active==null&&!updating&&!launchPending;
-            chooseCodex.Enabled=chooseClaude.Enabled=CanSwitchProvider();
+            chooseCodex.Enabled=chooseClaude.Enabled=chooseOpenBot.Enabled=CanSwitchProvider();
             bool codexSelected=tool.Text=="Codex CLI";
-            if(openAiActions!=null)openAiActions.Visible=codexSelected;
-            if(anthropicActions!=null)anthropicActions.Visible=!codexSelected;
+            if(openAiActions!=null)openAiActions.Visible=!openBotSelected&&codexSelected;
+            if(anthropicActions!=null)anthropicActions.Visible=!openBotSelected&&!codexSelected;
             ((WorkspacePage)pages["Home"]).SetPersistentRail(!codexSelected);
             ((WorkspacePage)pages["Clients"]).SetPersistentRail(!codexSelected);
             SyncHomeProgress();
@@ -1110,7 +1145,7 @@ namespace VaumisDevLauncher
             string hint=mode.Text=="Manual"?"Desktop does not inherit the manual CLI proxy.":desktopTone=="error"?"Desktop verification expired or unavailable.":desktopRegistration!=null?"Supported Desktop registration found; activation does not verify connectivity.":"Desktop uses its own network settings. CLI checks are separate.";
             string hintPrior;if(!sourceText.TryGetValue(desktopHint,out hintPrior)||hintPrior!=hint)desktopHint.Text=hint;
             daily.Tag="secondary";
-            chooseCodex.SelectedClient=tool.SelectedIndex==0;chooseClaude.SelectedClient=tool.SelectedIndex==1;
+            chooseCodex.SelectedClient=!openBotSelected&&tool.SelectedIndex==0;chooseClaude.SelectedClient=!openBotSelected&&tool.SelectedIndex==1;
             chooseCodex.AccessibleDescription=L(chooseCodex.SelectedClient?"Selected tool":"Select this tool");chooseClaude.AccessibleDescription=L(chooseClaude.SelectedClient?"Selected tool":"Select this tool");
             chooseCodex.Invalidate();chooseClaude.Invalidate();
             bool canCancel=active!=null&&!active.IsCancellationRequested;
@@ -1144,6 +1179,7 @@ namespace VaumisDevLauncher
             SetToolState(codexStateText,((WorkspaceButton)daily).StatusTone,((WorkspaceButton)daily).StatusTone=="error"||(((WorkspaceButton)daily).StatusTone=="warning"&&codexState.Stage=="Connection not verified"&&codexState.Route!=null)?codexState.Status:codexState.Route!=null&&codexState.Guard.IsFresh()?codexState.Auth?(codexState.Doctor?"Network checks passed":"WebSocket or HTTP not confirmed."):"Local sign-in not confirmed":null);
             SetToolState(claudeStateText,claudeCheck.StatusTone,claudeState.InstallerResult!=null||claudeCheck.StatusTone=="error"||claudeState.WebsiteWarning||claudeState.Stage=="Sign-in unconfirmed"||(claudeCheck.StatusTone=="warning"&&claudeState.Route!=null&&claudeState.Stage=="Connection not verified")?claudeState.Status:claudeState.Route!=null&&claudeState.Guard.IsFresh()?claudeState.Auth?"HTTPS and local sign-in verified; model not tested.":"Local sign-in not confirmed":null);
             var connectionButton=(WorkspaceButton)navigation["Connection"];
+            RenderOpenBot();
             connectionButton.StatusTone=connectionTone;
             connectionButton.AccessibleDescription=L(connectionTone=="success"?"Readiness checks passed":connectionTone=="busy"?"Checking environment":(connectionTone=="warning"||connectionTone=="error")?"Review check results":"Ready to check");
             ApplyTheme(connectionButton,theme.Text!="Light");
@@ -1152,7 +1188,7 @@ namespace VaumisDevLauncher
             readinessSummary.Tag=connectionTone=="success"?"success-text":connectionTone=="error"?"error-text":connectionTone=="warning"?"warning-text":"muted";ApplyTheme(readinessSummary,theme.Text!="Light");
             string session;if(sourceText.TryGetValue(sessionStatus,out session))
             {
-                homeSession.Visible=session!="No session started by this launcher.";
+                homeSession.Visible=!openBotSelected&&session!="No session started by this launcher.";
                 string old;if(!sourceText.TryGetValue(homeSession,out old)||old!=session)sourceText[homeSession]=session;
                 string display=L(session);bool previousTranslating=translating;
                 translating=true;try{if(homeSession.Text!=display)homeSession.Text=display;}
@@ -1432,7 +1468,7 @@ namespace VaumisDevLauncher
             try
             {
                 SaveAppearance();
-                new LauncherPreferences(tool.Text, mode.Text, proxy.Text, folder.Text, theme.Text,uiLanguage,autoUpdates.Checked).Save(LauncherPreferences.DefaultPath());
+                new LauncherPreferences(openBotSelected?"OpenBot":tool.SelectedIndex==1?"Claude Code":"Codex CLI", mode.Text, proxy.Text, folder.Text, theme.Text,uiLanguage,autoUpdates.Checked).Save(LauncherPreferences.DefaultPath());
                 Write("Preferences saved locally; no account or verification state saved."); MessageBox.Show(this,L("Preferences saved."),L("Settings"));
             }
             catch (Exception) { MessageBox.Show(this,L("Could not save preferences."),L("Settings")); }
@@ -1443,7 +1479,7 @@ namespace VaumisDevLauncher
             {
                 LauncherPreferences p = LauncherPreferences.Load(LauncherPreferences.DefaultPath());
                 if (p == null) { RestoreAppearance(); return; }
-                tool.SelectedItem = p.Tool; mode.SelectedItem = p.Mode; proxy.Text = p.Proxy; folder.Text = p.Project; theme.SelectedItem = p.Theme;
+                openBotSelected=p.Tool=="OpenBot";tool.SelectedIndex=p.Tool=="Claude Code"?1:0; mode.SelectedItem = p.Mode; proxy.Text = p.Proxy; folder.Text = p.Project; theme.SelectedItem = p.Theme;
                 language.SelectedIndex=UiLanguage.Index(p.Language);autoUpdates.Checked=p.AutoUpdates;
                 Invalidate("Preferences restored. Check the current connection before launching.");
             }
@@ -1813,7 +1849,7 @@ namespace VaumisDevLauncher
         private void PowerChanged(object s, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume || e.Mode == PowerModes.Suspend) SignalChange(); }
         private void SignalChange()
         {
-            desktopGuard.Invalidate();codexState.Guard.Invalidate();claudeState.Guard.Invalidate();
+            openBotGuard.Invalidate();desktopGuard.Invalidate();codexState.Guard.Invalidate();claudeState.Guard.Invalidate();
             if(closing||!IsHandleCreated||Interlocked.Exchange(ref networkNotificationPending,1)!=0)return;
             try{BeginInvoke(new Action(delegate
             {
@@ -1930,7 +1966,7 @@ namespace VaumisDevLauncher
         private void Invalidate(string reason,bool cancelOperation=true)
         {
             connectionQueue.Clear();
-            if(reason=="Route changed."||reason=="Proxy changed."||reason=="Network or power state changed. Recheck."){if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel();claudeDesktopGuard.Invalidate();claudeDesktopVerifiedId=null;claudeDesktopTone="neutral";claudeDesktopInventoryEvidence="Connection not verified";StopDesktopRefresh();desktopRecoveryPending=false;desktopRecoveryAttempts=0;desktopRefreshDue=Int64.MaxValue;desktopGuard.Invalidate();desktopVerifiedRoute=null;desktopRegistration=null;desktopTone="neutral";desktopRepairSuggested=false;desktopEvidence="Desktop found; connection not verified.";desktopLaunchEvidence=null;}
+            if(reason=="Route changed."||reason=="Proxy changed."||reason=="Network or power state changed. Recheck."){ResetOpenBot();if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel();claudeDesktopGuard.Invalidate();claudeDesktopVerifiedId=null;claudeDesktopTone="neutral";claudeDesktopInventoryEvidence="Connection not verified";StopDesktopRefresh();desktopRecoveryPending=false;desktopRecoveryAttempts=0;desktopRefreshDue=Int64.MaxValue;desktopGuard.Invalidate();desktopVerifiedRoute=null;desktopRegistration=null;desktopTone="neutral";desktopRepairSuggested=false;desktopEvidence="Desktop found; connection not verified.";desktopLaunchEvidence=null;}
             StopCodexRefresh();StopClaudeRefresh();
             codexState.Reset();claudeState.Reset(); launch.Enabled = false;desktop.Enabled=DesktopCanOpen();
             if (cancelOperation&&active != null) active.Cancel();
@@ -2107,8 +2143,109 @@ namespace VaumisDevLauncher
         private readonly List<CheckTarget> connectionQueue=new List<CheckTarget>();
         private ClientCheck runningCliCheck;
         private CheckTarget SelectedCheck {get{return CurrentCheck==codexState?CheckTarget.CodexCli:CheckTarget.ClaudeCli;}}
+        // OpenBot has no CLI selection. Keep the previous CLI state intact for checks already in flight.
+        private void SelectProvider(int index)
+        {
+            if(!CanSwitchProvider())return;
+            openBotSelected=index==2;
+            if(!openBotSelected)tool.SelectedIndex=index;
+            RenderUpdate();
+        }
+
+        private void ResetOpenBot()
+        {
+            openBotGuard.Invalidate();
+            if(openBotOperation!=null)openBotOperation.Cancel();
+            openBotRoute=null;openBotTone="neutral";openBotEvidence="Not checked";
+        }
+
+        private void RenderOpenBot()
+        {
+            bool busy=openBotOperation!=null;
+            bool ready=openBotRoute!=null&&openBotGuard.IsFresh();
+            bool available=!closing&&!offlineMode&&!updating&&ValidRouteInput(mode.Text,proxy.Text)
+                &&Interlocked.CompareExchange(ref networkNotificationPending,0,0)==0;
+            chooseOpenBot.SelectedClient=openBotSelected;
+            chooseOpenBot.AccessibleDescription=L(openBotSelected?"Selected tool":"Select this tool");
+            chooseOpenBot.Invalidate();
+            openBotActions.Visible=openBotSelected;
+            openBotDiagnostics.Visible=openBotSelected;
+            clientDiagnostics.Visible=clientSummary.Visible=projectPanel.Visible=!openBotSelected;
+            openBotCatalog.Enabled=!busy;
+            openBotCheck.Enabled=busy?!openBotOperation.IsCancellationRequested:available;
+            openBotOpen.Enabled=!busy&&available&&ready;
+            openBotOpen.AccessibleName="OpenBot — "+L("Open selected client");
+            string tone=busy?"busy":openBotTone;
+            string caption=busy?"Cancel":ready?(openBotCatalog.Checked?"Network connected":"Readiness checks passed"):"Connect";
+            SetStatusButton(openBotCheck,tone,caption,"OpenBot");
+            openBotCheck.AccessibleDescription=L(busy?"Cancel":openBotEvidence);
+            foreach(var label in new[]{openBotState,openBotDetails,openBotClientState})
+                SetToolState(label,tone,openBotEvidence);
+            if(openBotSelected)
+            {
+                desktopHint.Visible=homeSession.Visible=status.Visible=false;
+                missingClientSetup.Visible=repairNow.Visible=installClaude.Visible=false;
+                connectionTone=tone;
+            }
+        }
+
+        private async void CheckOpenBot(bool launchApp)
+        {
+            if(openBotOperation!=null)
+            {
+                if(!launchApp){openBotOperation.Cancel();RenderWorkspaceState();}
+                return;
+            }
+            if(offlineMode||closing||updating||!openBotSelected||!ValidRouteInput(mode.Text,proxy.Text)||
+                Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
+            RouteProfile expected=launchApp?openBotRoute:null;
+            if(launchApp&&(expected==null||!openBotGuard.IsFresh()))return;
+            string selectedMode=mode.Text,manual=proxy.Text;
+            bool catalog=openBotCatalog.Checked;
+            var operation=new CancellationTokenSource();
+            openBotOperation=operation;
+            long generation=openBotGuard.Begin();
+            openBotRoute=null;openBotEvidence="Not checked";openBotTone="neutral";
+            RenderWorkspaceState();
+            try
+            {
+                Write("[openbot] Checking desktop publisher and "+selectedMode+" route"+(catalog?" + OpenRouter public catalog.":"."));
+                using(var check=await Task.Run(()=>OpenBotDesktop.Check(selectedMode,manual,catalog,expected,operation.Token)))
+                {
+                    operation.Token.ThrowIfCancellationRequested();
+                    if(closing||IsDisposed||updating||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||
+                        !openBotGuard.TryComplete(generation))throw new OperationCanceledException();
+                    if(check.Network!=null)Write("[openbot] OpenRouter: "+check.Network.Detail);
+                    if(check.Route==null)
+                    {
+                        openBotTone=check.Failure==OpenBotDesktop.Existing?"warning":"error";
+                        openBotEvidence=check.Failure??"OpenRouter • Connection failed";
+                    }
+                    else if(launchApp)
+                    {
+                        bool started=check.Start(operation.Token);
+                        openBotEvidence=started?"OpenBot launch requested.":OpenBotDesktop.Existing;
+                        openBotTone=started?"neutral":"warning";
+                    }
+                    else
+                    {
+                        openBotRoute=check.Route;openBotTone="success";
+                        openBotEvidence="Installed • "+selectedMode+" route"+(catalog?" • OpenRouter • Network checks passed":"")+" • Model access not tested";
+                    }
+                }
+            }
+            catch(OperationCanceledException){openBotTone="neutral";openBotEvidence="Cancelled";}
+            catch(Exception){openBotTone="error";openBotEvidence="Check failed. Verify the selected route and tool.";}
+            finally
+            {
+                if(openBotRoute==null)openBotGuard.Invalidate();
+                openBotOperation=null;operation.Dispose();
+                if(!closing&&!IsDisposed){Write("[openbot] "+openBotEvidence);RenderWorkspaceState();}
+            }
+        }
+
         private bool CanSwitchProvider()
-        {return !updating&&!launchPending&&(active==null||installingClaude||desktopChecking||runningCliCheck!=null);}
+        {return openBotOperation==null&&!updating&&!launchPending&&(active==null||installingClaude||desktopChecking||runningCliCheck!=null);}
         private bool ConnectionWorkerBusy()
         {return active!=null||updating||launchPending||claudeDesktopInventoryOperation!=null||updateCheck!=null||codexRefresh!=null||claudeRefresh!=null||desktopRefresh!=null;}
         private bool CanRequestCheck(CheckTarget target)
@@ -3099,6 +3236,18 @@ namespace VaumisDevLauncher
                     }
                 }
 
+                TraceTest("OpenBot is independent of both desktop and CLI selections");
+                d.chooseOpenBot.PerformClick();Application.DoEvents();
+                if(!d.chooseOpenBot.SelectedClient||d.chooseClaude.SelectedClient||d.chooseCodex.SelectedClient||
+                    !d.openBotActions.Visible||d.openBotOpen.Enabled||d.openBotCheck.Enabled||d.openBotCatalog.Checked||
+                    d.folder.Visible||d.openAiActions.Visible||d.anthropicActions.Visible)return false;
+                if(d.chooseOpenBot.Parent!=d.chooseClaude.Parent||d.chooseOpenBot.Bounds.IntersectsWith(d.chooseClaude.Bounds)||
+                    Math.Abs(d.chooseOpenBot.Width-d.chooseCodex.Width)>3)return false;
+                d.ShowPage("Connection");
+                if(!d.openBotDiagnostics.Visible||d.clientDiagnostics.Visible||d.clientSummary.Visible)return false;
+                d.ShowPage("Home");d.chooseClaude.PerformClick();
+                if(d.openBotActions.Visible||!d.anthropicActions.Visible||!d.folder.Visible)return false;
+                d.chooseCodex.PerformClick();
                 d.desktopHome.PerformClick();if(graphical!=0||checkAndLaunch!=0||open!=0||d.codexOpen.Enabled)return false;
                 d.desktopCheck.PerformClick();if(desktopChecks!=1||graphical!=0||checkAndLaunch!=0||open!=0)return false;
                 d.ShowPage("Connection");d.desktopDetailsCheck.PerformClick();if(desktopChecks!=2||graphical!=0||checkAndLaunch!=0||open!=0)return false;d.ShowPage("Home");

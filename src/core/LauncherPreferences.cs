@@ -14,7 +14,7 @@ namespace VaumisDevLauncher
         {
             if(!UiLanguage.Supported(language))throw new ArgumentException("Invalid language.");
             Language=language;AutoUpdates=autoUpdates;
-            if (tool != "Codex CLI" && tool != "Claude Code") throw new ArgumentException("Invalid tool.");
+            if (tool != "Codex CLI" && tool != "Claude Code" && tool != "OpenBot") throw new ArgumentException("Invalid tool.");
             if (mode != "System" && mode != "Manual" && mode != "Direct") throw new ArgumentException("Invalid route mode.");
             if (theme != "Dark" && theme != "Light") throw new ArgumentException("Invalid theme.");
             if (project == null || project.Length > 2048 || project.IndexOfAny(new[] {'\0','\r','\n'}) >= 0)
