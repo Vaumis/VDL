@@ -14,7 +14,7 @@ namespace VaumisDevLauncher
         {
             if(!UiLanguage.Supported(language))throw new ArgumentException("Invalid language.");
             Language=language;AutoUpdates=autoUpdates;
-            if (tool != "Codex CLI" && tool != "Claude Code") throw new ArgumentException("Invalid tool.");
+            if (tool != "Codex CLI" && tool != "Claude Code" && tool != "OpenBot") throw new ArgumentException("Invalid tool.");
             if (mode != "System" && mode != "Manual" && mode != "Direct") throw new ArgumentException("Invalid route mode.");
             if (theme != "Dark" && theme != "Light") throw new ArgumentException("Invalid theme.");
             if (project == null || project.Length > 2048 || project.IndexOfAny(new[] {'\0','\r','\n'}) >= 0)
@@ -74,6 +74,27 @@ namespace VaumisDevLauncher
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }
         internal static void Forget(string file) { File.Delete(file); }
+    }
+
+    internal sealed class OpenBotRoutePreferences
+    {
+        internal readonly string Mode,Proxy,ExecutableOverride;
+        internal OpenBotRoutePreferences(string mode,string proxy,string path="")
+        {
+            if(mode!="Manual"&&mode!="System")throw new ArgumentException("Invalid OpenBot route mode.");
+            Mode=mode;Proxy=mode=="Manual"?RouteProfile.ParseProxy(proxy).AbsoluteUri:"";
+            ExecutableOverride=String.IsNullOrEmpty(path)?"":OpenBotDesktop.SelectExecutable(path);
+            if(Proxy.Length>512)throw new ArgumentException("Proxy address too long.");
+        }
+        internal static string DefaultPath(){return Path.Combine(Path.GetDirectoryName(LauncherPreferences.DefaultPath()),"openbot-route.v1");}
+        internal void Save(string path){new LauncherPreferences("OpenBot",Mode,Proxy,ExecutableOverride,"Light","en",false).Save(path);}
+        internal static OpenBotRoutePreferences Load(string path)
+        {
+            var p=LauncherPreferences.Load(path);
+            if(p==null)return null;
+            if(p.Tool!="OpenBot"||p.AutoUpdates)throw new FormatException("Invalid OpenBot route preferences.");
+            return new OpenBotRoutePreferences(p.Mode,p.Proxy,p.Project);
+        }
     }
 
     internal sealed class AppearancePreferences

@@ -19,15 +19,16 @@ try {
         throw 'Build lock unavailable; another build may be running. No generated output was changed.'
     }
 $dist = Join-Path (Get-Location).Path 'dist'
-$core = @((Resolve-Path 'src\core\RouteSessionGuard.cs').Path,(Resolve-Path 'src\core\CliPathGuard.cs').Path,(Resolve-Path 'src\core\RouteProfile.cs').Path,(Resolve-Path 'src\core\DiagnosticRunner.cs').Path,(Resolve-Path 'src\core\ProviderDiagnostics.cs').Path,(Resolve-Path 'src\core\DesktopActivation.cs').Path,(Resolve-Path 'src\core\LauncherPreferences.cs').Path,(Resolve-Path 'src\core\WindowsCurlProbe.cs').Path,(Resolve-Path 'src\core\ReleaseUpdate.cs').Path,(Resolve-Path 'src\core\UpdateActivation.cs').Path,(Resolve-Path 'src\core\PackageIdentity.cs').Path,(Resolve-Path 'src\core\DeviceReadiness.cs').Path,(Resolve-Path 'src\core\UpdateStatus.cs').Path,(Resolve-Path 'src\core\UiLanguage.cs').Path,(Resolve-Path 'src\core\PreviewInstall.cs').Path,(Resolve-Path 'src\core\PreviewNotice.cs').Path)
+$core = @((Resolve-Path 'src\core\RouteSessionGuard.cs').Path,(Resolve-Path 'src\core\CliPathGuard.cs').Path,(Resolve-Path 'src\core\RouteProfile.cs').Path,(Resolve-Path 'src\core\DiagnosticRunner.cs').Path,(Resolve-Path 'src\core\ProviderDiagnostics.cs').Path,(Resolve-Path 'src\core\DesktopActivation.cs').Path,(Resolve-Path 'src\core\LauncherPreferences.cs').Path,(Resolve-Path 'src\core\WindowsCurlProbe.cs').Path,(Resolve-Path 'src\core\ReleaseUpdate.cs').Path,(Resolve-Path 'src\core\UpdateActivation.cs').Path,(Resolve-Path 'src\core\PackageIdentity.cs').Path,(Resolve-Path 'src\core\DeviceReadiness.cs').Path,(Resolve-Path 'src\core\UpdateStatus.cs').Path,(Resolve-Path 'src\core\UiLanguage.cs').Path,(Resolve-Path 'src\core\PreviewInstall.cs').Path,(Resolve-Path 'src\core\PreviewNotice.cs').Path,(Resolve-Path 'src\core\OpenBotDesktop.cs').Path)
 $tests = @(
+    @($core[2],$core[3],$core[6],$core[7],$core[13],$core[16],(Resolve-Path 'tests\OpenBotDesktopTests.cs').Path),
     @($core[0],(Resolve-Path 'tests\RouteSessionGuardTests.cs').Path),
     @($core[1],(Resolve-Path 'tests\CliPathGuardTests.cs').Path),
     @($core[2],$core[3],$core[7],(Resolve-Path 'tests\RouteProfileTests.cs').Path),
     @($core[3],$core[4],(Resolve-Path 'tests\DiagnosticRunnerTests.cs').Path),
     @($core[3],$core[4],$core[5],(Resolve-Path 'tests\DesktopActivationTests.cs').Path),
-    @($core[2],$core[3],$core[6],$core[7],$core[13],(Resolve-Path 'tests\LauncherPreferencesTests.cs').Path),
-    @($core[2],$core[3],$core[6],$core[7],$core[13],(Resolve-Path 'tests\AppearanceTests.cs').Path),
+    @($core[2],$core[3],$core[6],$core[7],$core[13],$core[16],(Resolve-Path 'tests\LauncherPreferencesTests.cs').Path),
+    @($core[2],$core[3],$core[6],$core[7],$core[13],$core[16],(Resolve-Path 'tests\AppearanceTests.cs').Path),
     @($core[3],(Resolve-Path 'tests\InteractiveLaunchTests.cs').Path),
     @($core[2],$core[3],$core[7],(Resolve-Path 'tests\WindowsCurlProbeTests.cs').Path),
     @($core[2],$core[3],$core[7],$core[8],$core[15],(Resolve-Path 'tests\ReleaseUpdateTests.cs').Path),

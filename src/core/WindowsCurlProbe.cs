@@ -20,9 +20,11 @@ namespace VaumisDevLauncher
     }
     internal static class WindowsCurlProbe
     {
+        internal const string OpenRouterCatalog = "https://openrouter.ai/api/v1/models";
         private static bool Supported(Uri endpoint)
         {
-            if(endpoint==null || endpoint.Scheme!="https" || !endpoint.IsDefaultPort ||
+            if(endpoint!=null && endpoint.IsAbsoluteUri && endpoint.AbsoluteUri==OpenRouterCatalog)return true;
+            if(endpoint==null || !endpoint.IsAbsoluteUri || endpoint.Scheme!="https" || !endpoint.IsDefaultPort ||
                 endpoint.AbsolutePath!="/" || endpoint.UserInfo!="" || endpoint.Query!="" || endpoint.Fragment!="") return false;
             switch(endpoint.Host)
             {
@@ -38,7 +40,7 @@ namespace VaumisDevLauncher
             if(p.IndexOfAny(new[]{'"','\r','\n','\\'})>=0) throw new ArgumentException("Invalid proxy argument.");
             string executable=Path.Combine(Environment.SystemDirectory,"curl.exe");
             var psi=new ProcessStartInfo(executable,
-                "-q --silent --head --connect-timeout 8 --max-time 20 --proto =https --output NUL " +
+                "-q --silent "+(endpoint.AbsoluteUri==OpenRouterCatalog?"":"--head ")+"--connect-timeout 8 --max-time 20 --proto =https --output NUL " +
                 "--proxy \""+p+"\" --noproxy \""+(proxy==null?"*":"")+"\" " +
                 "--write-out \"VAUMIS_HTTP:%{http_code}:%{http_connect}\" \""+endpoint.AbsoluteUri+"\"")
                 { UseShellExecute=false, WorkingDirectory=Environment.SystemDirectory };

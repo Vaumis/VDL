@@ -15,6 +15,11 @@ namespace VaumisDevLauncher
         internal static bool IsRtl(string code){return code=="fa"||code=="he"||code=="ar";}
         private static readonly Dictionary<string,string[]> International=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot is running.",new[]{"OpenBot est en cours d’exécution.","OpenBot está en ejecución.","OpenBot قيد التشغيل.","OpenBot запущен.","OpenBot 正在运行。","OpenBot 正在執行。","OpenBot は実行中です。","OpenBot이 실행 중입니다.","OpenBot चल रहा है।","O OpenBot está em execução.","OpenBot çalışıyor.","OpenBot চলছে।","OpenBot è in esecuzione."}},
+            {"OpenBot launch requested.",new[]{"Démarrage d’OpenBot demandé.","Inicio de OpenBot solicitado.","נשלחה בקשה להפעלת OpenBot.","Запрошен запуск OpenBot.","已请求启动 OpenBot。","已要求啟動 OpenBot。","OpenBot の起動を要求しました。","OpenBot 실행 요청됨.","تم طلب تشغيل OpenBot.","Abertura do OpenBot solicitada.","OpenBot başlatma isteği gönderildi.","OpenBot शुरू करने का अनुरोध भेजा गया।","Avvio di OpenBot richiesto."}},
+            {"OpenBot publisher not verified.",new[]{"Éditeur OpenBot non vérifié.","Editor de OpenBot sin verificar.","המפרסם של OpenBot לא אומת.","Издатель OpenBot не подтверждён.","未验证 OpenBot 发布者。","未驗證 OpenBot 發行者。","OpenBot の発行元を確認できません。","OpenBot 게시자 미확인.","لم يتم التحقق من ناشر OpenBot.","Editor do OpenBot não verificado.","OpenBot yayıncısı doğrulanamadı.","OpenBot प्रकाशक सत्यापित नहीं है।","Autore di OpenBot non verificato."}},
+            {"OpenBot is running. Quit it before changing its route.",new[]{"Fermez OpenBot avant de changer de route.","Cierra OpenBot antes de cambiar la ruta.","יש לסגור את OpenBot לפני שינוי הנתיב.","Закройте OpenBot перед сменой маршрута.","请先退出 OpenBot 再更改路由。","請先結束 OpenBot 再變更路由。","経路変更前に OpenBot を終了してください。","경로 변경 전 OpenBot을 종료하세요.","أغلق OpenBot قبل تغيير المسار.","Feche o OpenBot antes de mudar a rota.","Rotayı değiştirmeden önce OpenBot’u kapatın.","रूट बदलने से पहले OpenBot बंद करें।","Chiudi OpenBot prima di cambiare percorso."}},
+            {"Check OpenRouter HTTPS",new[]{"Tester HTTPS vers OpenRouter","Probar HTTPS de OpenRouter","בדיקת HTTPS ל-OpenRouter","Проверить HTTPS OpenRouter","检查 OpenRouter HTTPS","檢查 OpenRouter HTTPS","OpenRouter の HTTPS を確認","OpenRouter HTTPS 확인","فحص اتصال HTTPS بـ OpenRouter","Verificar HTTPS do OpenRouter","OpenRouter HTTPS bağlantısını denetle","OpenRouter HTTPS जाँचें","Verifica HTTPS di OpenRouter"}},
             {"Claude Code requires an eligible Claude plan.",new[]{"Claude Code nécessite une offre Claude compatible.","Claude Code requiere un plan de Claude compatible.","כדי להשתמש ב-Claude Code נדרשת תוכנית Claude מתאימה.","Для Claude Code нужен подходящий тариф Claude.","Claude Code 需要符合条件的 Claude 套餐。","Claude Code 需要符合資格的 Claude 方案。","Claude Code の利用には対象の Claude プランが必要です。","Claude Code를 사용하려면 지원되는 Claude 요금제가 필요합니다.","يتطلب Claude Code خطة Claude مؤهلة.","O Claude Code requer um plano Claude compatível.","Claude Code için uygun bir Claude planı gerekir.","Claude Code के लिए पात्र Claude प्लान चाहिए।","Claude Code richiede un piano Claude idoneo."}},
             {"Queued",new[]{"En attente","En cola","בתור","В очереди","已排队","已排入佇列","待機中","대기 중","في قائمة الانتظار","Na fila","Sırada","कतार में","In coda"}},
             {"Cancel queued check",new[]{"Annuler la vérification en attente","Cancelar comprobación en cola","ביטול בדיקה בתור","Отменить проверку в очереди","取消排队检查","取消佇列中的檢查","待機中の確認を取り消す","대기 중인 검사 취소","إلغاء الفحص في قائمة الانتظار","Cancelar verificação em fila","Sıradaki kontrolü iptal et","कतार में जाँच रद्द करें","Annulla controllo in coda"}},
@@ -146,6 +151,7 @@ namespace VaumisDevLauncher
             {"Windows opens the registered Codex app using its own network settings. The launcher cannot verify Desktop proxy inheritance, login or connection. Existing sessions are not restarted. Open the app?",new[]{"Windows ouvre l’application Codex enregistrée avec ses propres paramètres réseau. Le lanceur ne peut pas vérifier l’héritage du proxy, la connexion au compte ni la connectivité de Desktop. Les sessions existantes ne sont pas redémarrées. Ouvrir l’application ?","Windows abre la aplicación Codex registrada con su propia configuración de red. El iniciador no puede verificar si Desktop hereda el proxy, si tiene la sesión iniciada ni si está conectado. No se reinician las sesiones existentes. ¿Abrir la aplicación?","Windows פותח את יישום Codex הרשום באמצעות הגדרות הרשת שלו. המפעיל אינו יכול לאמת את ירושת הגדרות שרת ה-proxy, את הכניסה לחשבון או את החיבור של יישום שולחן העבודה. הפעלות קיימות לא יופעלו מחדש. לפתוח את היישום?","Windows открывает зарегистрированное приложение Codex с его собственными сетевыми настройками. Лаунчер не может проверить наследование прокси, вход в аккаунт или подключение Desktop. Существующие сеансы не перезапускаются. Открыть приложение?","Windows 使用自身网络设置打开已注册的 Codex 应用。启动器无法验证桌面应用是否继承代理设置、登录或建立连接。现有会话不会重启。是否打开应用？","Windows 使用自身網路設定開啟已註冊的 Codex 應用程式。啟動器無法驗證桌面應用程式是否繼承代理設定、登入或建立連線。現有工作階段不會重新啟動。是否開啟應用程式？","Windows は登録済みの Codex アプリを独自のネットワーク設定で開きます。ランチャーはデスクトップアプリのプロキシ設定の継承、ログイン、接続を確認できません。既存のセッションは再起動されません。アプリを開きますか？","Windows는 자체 네트워크 설정으로 등록된 Codex 앱을 엽니다. 런처는 데스크톱 앱의 프록시 설정 상속, 로그인 또는 연결을 확인할 수 없습니다. 기존 세션은 재시작되지 않습니다. 앱을 열까요?","يفتح Windows تطبيق Codex المسجّل باستخدام إعدادات الشبكة الخاصة به. لا يستطيع المشغّل التحقق من وراثة إعدادات الوكيل أو تسجيل الدخول أو اتصال تطبيق سطح المكتب. لن يُعاد تشغيل الجلسات الحالية. هل تريد فتح التطبيق؟","O Windows abre o aplicativo Codex registrado usando suas próprias configurações de rede. O iniciador não pode verificar a herança do proxy, o login nem a conexão do Desktop. As sessões existentes não serão reiniciadas. Abrir o aplicativo?","Windows, kayıtlı Codex uygulamasını kendi ağ ayarlarıyla açar. Başlatıcı masaüstü uygulamasının proxy ayarlarını devraldığını, oturum açtığını veya bağlandığını doğrulayamaz. Mevcut oturumlar yeniden başlatılmaz. Uygulama açılsın mı?","Windows पंजीकृत Codex ऐप को अपनी नेटवर्क सेटिंग्स के साथ खोलता है। लॉन्चर डेस्कटॉप की प्रॉक्सी सेटिंग विरासत, लॉगिन या कनेक्शन सत्यापित नहीं कर सकता। मौजूदा सत्र फिर से शुरू नहीं किए जाएँगे। ऐप खोलें?","Windows apre l’app Codex registrata utilizzando le proprie impostazioni di rete. Il programma di avvio non può verificare l’ereditarietà del proxy, l’accesso o la connessione di Desktop. Le sessioni esistenti non vengono riavviate. Aprire l’app?"}},
             {"Installation blocked",new[]{"Installation bloquée","Instalación bloqueada","ההתקנה נחסמה","Установка заблокирована","安装已阻止","安裝已封鎖","インストールがブロックされました","설치 차단","تم منع التثبيت","Instalação bloqueada","Kurulum engellendi","इंस्टॉलेशन रोका गया","Installazione bloccata"}},
             {"Installation failed",new[]{"Échec de l’installation","Instalación fallida","ההתקנה נכשלה","Ошибка установки","安装失败","安裝失敗","インストール失敗","설치 실패","فشل التثبيت","Falha na instalação","Yükleme başarısız","इंस्टॉलेशन विफल","Installazione fallita"}},
+            {"Check connection",new[]{"Vérifier la connexion","Comprobar conexión","בדיקת חיבור","Проверить соединение","检查连接","檢查連線","接続を確認","연결 확인","التحقق من الاتصال","Verificar conexão","Bağlantıyı denetle","कनेक्शन जाँचें","Verifica connessione"}},
             {"Connect",new[]{"Connecter","Conectar","התחברות","Подключить","连接","連線","接続","연결","اتصال","Conectar","Bağlan","कनेक्ट करें","Connetti"}},
             {"Connecting…",new[]{"Connexion…","Conectando…","מתחבר…","Подключение…","连接中…","連線中…","接続中…","연결 중…","جارٍ الاتصال…","Conectando…","Bağlanıyor…","कनेक्ट हो रहा है…","Connessione…"}},
             {"Network connected",new[]{"Réseau connecté","Red conectada","הרשת מחוברת","Сеть подключена","网络已连接","網路已連線","ネットワーク接続済み","네트워크 연결됨","الشبكة متصلة","Rede conectada","Ağ bağlı","नेटवर्क कनेक्ट है","Rete connessa"}},
@@ -339,6 +345,11 @@ namespace VaumisDevLauncher
         }
         private static readonly Dictionary<string,string[]> Map=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot is running.",new[]{"OpenBot در حال اجراست.","OpenBot läuft."}},
+            {"OpenBot launch requested.",new[]{"درخواست اجرای OpenBot به ویندوز ارسال شد.","OpenBot-Start angefordert."}},
+            {"OpenBot publisher not verified.",new[]{"امضای ناشر OpenBot تأیید نشد.","OpenBot-Herausgeber nicht verifiziert."}},
+            {"OpenBot is running. Quit it before changing its route.",new[]{"OpenBot باز است. برای تغییر مسیر، ابتدا کاملاً از آن خارج شوید.","OpenBot läuft. Vor dem Routenwechsel beenden."}},
+            {"Check OpenRouter HTTPS",new[]{"بررسی اتصال HTTPS به OpenRouter","OpenRouter-HTTPS prüfen"}},
             {"Claude Code CLI",new[]{"Claude Code CLI","Claude Code CLI"}},
             {"Select Claude Code CLI",new[]{"انتخاب Claude Code CLI","Claude Code CLI auswählen"}},
             {"Open Claude Code CLI",new[]{"اجرای Claude Code CLI","Claude Code CLI öffnen"}},
@@ -376,6 +387,7 @@ namespace VaumisDevLauncher
             {"Desktop engine network verified; session not verified.",new[]{"اتصال شبکه موتور دسکتاپ تأیید شد؛ نشست برنامه هنوز تأیید نشده است.","Netzwerk des Desktop-Moduls bestätigt; Sitzung nicht bestätigt."}},
             {"Installation blocked",new[]{"نصب متوقف شد","Installation blockiert"}},
             {"Installation failed",new[]{"نصب ناموفق","Installation fehlgeschlagen"}},
+            {"Check connection",new[]{"بررسی اتصال","Verbindung prüfen"}},
             {"Connect",new[]{"اتصال","Verbinden"}},
             {"Claude Code requires an eligible Claude plan.",new[]{"برای استفاده از Claude Code، طرح حساب Claude باید از Code پشتیبانی کند.","Claude Code erfordert einen geeigneten Claude-Tarif."}},
             {"Queued",new[]{"در صف","In Warteschlange"}},
@@ -646,6 +658,16 @@ namespace VaumisDevLauncher
         internal static string Translate(string code,string text)
         {
             if(code=="en"||!Supported(code)||String.IsNullOrEmpty(text))return text;
+            if(code=="fa")
+            {
+                if(text=="OpenBot-only proxy")return "پراکسی جداگانه برای OpenBot";
+                if(text=="Choose OpenBot executable")return "انتخاب فایل اجرایی OpenBot";
+                if(text=="Use standard OpenBot installation")return "استفاده از نصب استاندارد OpenBot";
+                if(text=="Selected OpenBot executable is not verified.")return "فایل انتخابی OpenBot هنوز اعتبارسنجی نشده.";
+                if(text=="Signed executable is not identified as OpenBot.")return "فایل امضا دارد، اما به‌عنوان OpenBot شناسایی نشد.";
+                if(text=="OpenRouter catalog reachable")return "فهرست عمومی OpenRouter در دسترس است";
+                if(text=="OpenBot system route is unavailable or mixed.")return "مسیر ویندوز برای OpenBot مشخص یا یکسان نیست.";
+            }
             string exact=Lookup(code,text);
             if(exact!=text)return exact;
             foreach(string key in new[]{"Unsigned preview available: {0}","Installed version {0}","Version {0} is available. Signature checked before installation.","Version {0} found. Installation requires trusted publisher enrollment."})

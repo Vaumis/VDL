@@ -1,6 +1,6 @@
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
-required = ["src/Dashboard.cs", "src/core/RouteSessionGuard.cs", "src/core/CliPathGuard.cs", "src/core/RouteProfile.cs", "src/core/DiagnosticRunner.cs", "scripts/build.ps1", "tests/RouteProfileTests.cs"]
+required = ["src/core/OpenBotDesktop.cs", "tests/OpenBotDesktopTests.cs", "src/Dashboard.cs", "src/core/RouteSessionGuard.cs", "src/core/CliPathGuard.cs", "src/core/RouteProfile.cs", "src/core/DiagnosticRunner.cs", "scripts/build.ps1", "tests/RouteProfileTests.cs"]
 for name in required:
     assert (root / name).is_file(), name
 source = "\n".join((root / p).read_text(encoding="utf-8-sig") for p in required if p.endswith(".cs"))
