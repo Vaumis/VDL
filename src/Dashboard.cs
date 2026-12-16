@@ -3571,8 +3571,9 @@ namespace VaumisDevLauncher
         }
         private static bool ManagedNetworkRecoveryFixture()
         {
-            TraceTest("Managed network notification and explicit invalidation for all five targets");
-            using(var d=new Dashboard(true,null,null,null,null,true))
+            TraceTest("Network notification and explicit invalidation in managed and legacy modes");
+            foreach(bool managed in new[]{true,false})
+            using(var d=new Dashboard(true,null,null,null,null,managed))
             {
                 RouteProfile route=new RouteProfile(null);
                 foreach(ClientCheck state in new[]{d.codexState,d.claudeState})
@@ -3593,13 +3594,17 @@ namespace VaumisDevLauncher
                 d.openBotNetworkVerifiedAt=d.openBotPresenceClock.ElapsedMilliseconds;
                 if(!d.openBotGuard.TryComplete(d.openBotGuard.Begin()))return false;
                 d.RecheckAfterNetworkChange();
-                TraceTest("Managed network change preserves observation but revokes all authorization");
-                if(!d.codexRecoveryPending||!d.claudeRecoveryPending||!d.desktopRecoveryPending||
-                    d.codexState.Route!=route||d.claudeState.Route!=route||d.desktopVerifiedRoute!=route||
+                TraceTest("Network change revokes every authorization; managed mode: "+managed+
+                    "; Codex CLI rearmed="+d.codexRecoveryPending+"; Codex Desktop rearmed="+d.desktopRecoveryPending+
+                    "; Claude CLI rearmed="+d.claudeRecoveryPending+"; Claude Desktop watch retained="+(d.claudeDesktopWatchedRoute==route)+
+                    "; OpenBot watch retained="+(d.openBotWatchedRoute==route));
+                if(d.codexRecoveryPending!=managed||!d.claudeRecoveryPending||d.desktopRecoveryPending!=managed||
+                    d.codexState.Route!=(managed?route:null)||d.claudeState.Route!=route||d.desktopVerifiedRoute!=(managed?route:null)||
                     d.claudeDesktopWatchedRoute!=route||d.openBotWatchedRoute!=route||
                     d.codexState.Guard.IsFresh()||d.claudeState.Guard.IsFresh()||d.desktopGuard.IsFresh()||
                     d.claudeDesktopGuard.IsFresh()||d.openBotGuard.IsFresh()||
-                    d.CanOpenCli(d.codexState)||d.CanOpenCli(d.claudeState)||d.DesktopCanOpen()||d.CanOpenClaudeDesktop())return false;
+                    d.CanOpenCli(d.codexState)||d.CanOpenCli(d.claudeState)||d.DesktopCanOpen()||d.CanOpenClaudeDesktop()||
+                    d.codexOpen.Enabled||d.claudeOpen.Enabled||d.desktopHome.Enabled||d.claudeDesktopOpen.Enabled)return false;
                 d.Invalidate("Route changed.");
                 // The separate OpenBot route has its own explicit edit/stop.
                 d.ResetOpenBot();
@@ -3607,8 +3612,8 @@ namespace VaumisDevLauncher
                 if(d.codexRecoveryPending||d.claudeRecoveryPending||d.desktopRecoveryPending||
                     d.codexState.Route!=null||d.claudeState.Route!=null||d.desktopVerifiedRoute!=null||
                     d.claudeDesktopWatchedRoute!=null||d.openBotWatchedRoute!=null)return false;
-                return true;
             }
+            return true;
         }
         private static bool ManagedPreviewSmokeTest()
         {
@@ -4165,21 +4170,6 @@ namespace VaumisDevLauncher
                 d.RecordDesktopNetworkSuccess(desktopRoute);
                 d.RenderUpdate();
                 if(d.desktopRecoveryPending||d.desktopRecoveryAttempts!=0||!d.desktopHome.Enabled||d.codexOpen.Enabled)return false;
-                d.codexState.Folder=Path.GetTempPath();
-                long recoveredCli=d.codexState.Guard.Begin();
-                if(!d.codexState.Guard.TryComplete(recoveredCli))return false;
-                d.ScheduleCodexRefresh();
-                d.RecheckAfterNetworkChange();
-                // The legacy/opted-out window must not rearm managed Codex watchers.
-                TraceTest("Legacy network notification: desktopPending="+d.desktopRecoveryPending+"; desktopRoute="+(d.desktopVerifiedRoute!=null)+
-                    "; desktopFresh="+d.desktopGuard.IsFresh()+"; desktopOpen="+d.desktopHome.Enabled+
-                    "; cliPending="+d.codexRecoveryPending+"; cliRoute="+(d.codexState.Route!=null)+
-                    "; cliFresh="+d.codexState.Guard.IsFresh()+"; cliOpen="+d.codexOpen.Enabled+
-                    "; sameSession="+(d.codexState.Session==cliSession));
-                if(d.desktopRecoveryPending||d.desktopVerifiedRoute!=null||d.desktopGuard.IsFresh()||
-                    d.desktopHome.Enabled||d.codexRecoveryPending||d.codexState.Route!=null||
-                    d.codexState.Guard.IsFresh()||d.codexOpen.Enabled||d.codexState.Session!=cliSession)return false;
-                d.StopCodexRefresh();
                 d.LoseDesktopReadiness("Desktop found; connection not verified.","warning");
                 d.desktopActivationPending=null;d.chooseClaude.PerformClick();d.ShowPage("Connection");
                 d.ShowPage("Home");if(!d.installClaude.Visible)return false;d.mode.SelectedItem="Manual";d.RenderUpdate();if(d.installClaude.Enabled)return false;d.mode.SelectedItem="System";
