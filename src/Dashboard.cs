@@ -185,9 +185,11 @@ namespace VaumisDevLauncher
         private PreviewNotice previewNotice;
         private DateTime previewCheckedUtc;
         private string previewSummary="";
-        private readonly Button previewDownload=new WorkspaceButton(), cancelUpdate=new WorkspaceButton();
+        private readonly Button previewDownload=new WorkspaceButton(), previewApply=new WorkspaceButton(), cancelUpdate=new WorkspaceButton();
         private readonly Label previewDetails=new Label();
         private string uiLanguage="en";
+        private bool persistLanguageChoice;
+        private readonly string appearancePath;
         private bool translating;
         private readonly Dictionary<Control,string> sourceText=new Dictionary<Control,string>();
         private readonly CheckBox autoRepair=new CheckBox{Text="Automatic Codex repair (official npm; may download)",AutoSize=true,Checked=false};
@@ -199,9 +201,11 @@ namespace VaumisDevLauncher
             return explicitOverride??(!offline&&!String.Equals(environmentValue,"0",StringComparison.Ordinal));
         }
         internal Dashboard() : this(false) { }
-        private Dashboard(bool offline,Action<bool> scanOverride=null,Action launchOverride=null,Action desktopOverride=null,Action desktopCheckOverride=null,bool? managedPreviewOverride=null)
+        private Dashboard(bool offline,Action<bool> scanOverride=null,Action launchOverride=null,Action desktopOverride=null,Action desktopCheckOverride=null,bool? managedPreviewOverride=null,string testAppearancePath=null)
         {
             offlineMode=offline;
+            if(testAppearancePath!=null&&!offline)throw new ArgumentException("Test appearance path requires offline mode.");
+            appearancePath=testAppearancePath??AppearancePreferences.DefaultPath();
             queuedCliOverride=scanOverride;queuedDesktopOverride=desktopCheckOverride;
             managedCliPreview=ResolveManagedCliPreview(offline,Environment.GetEnvironmentVariable("VAUMIS_MANAGED_CLI_PREVIEW"),managedPreviewOverride);
             Text = "VDL | " + ReleaseUpdate.Current.ToString(3) + " Preview | " + (BuildIdentity.Source=="local-unverified"?"local":BuildIdentity.Source.Substring(0,8));
@@ -462,9 +466,10 @@ namespace VaumisDevLauncher
             var releasePage=new WorkspaceButton{Text="Release notes"};releasePage.Click+=delegate{OpenProjectPage();};
             var evidencePage=new WorkspaceButton{Text="Build verification"};evidencePage.Click+=delegate{OpenPreviewEvidence();};
             previewDownload.Text="Download preview";previewDownload.Click+=delegate{OpenPreviewDownload();};
+            previewApply.Text="Install preview";previewApply.Click+=delegate{InstallDownloadedPreview();};
             ConfigureLabel(previewDetails,"");
             cancelUpdate.Text="Cancel";cancelUpdate.Click+=delegate{var operation=updateCheck??(updating?active:null);if(operation!=null){operation.Cancel();cancelUpdate.Enabled=false;}};
-            AddWide(releaseCard,Actions(checkUpdate,previewDownload,updateButton,cancelUpdate,storeUpdate));AddWide(releaseCard,previewDetails);AddWide(releaseCard,Actions(evidencePage,releasePage));AddWide(releaseCard,autoUpdates);
+            AddWide(releaseCard,Actions(checkUpdate,previewDownload,updateButton,cancelUpdate,storeUpdate));AddWide(releaseCard,Actions(previewApply));AddWide(releaseCard,previewDetails);AddWide(releaseCard,Actions(evidencePage,releasePage));AddWide(releaseCard,autoUpdates);
             var autoHint=new Label{Tag="muted"};ConfigureLabel(autoHint,"Checks release metadata only. No automatic installation.");AddWide(releaseCard,autoHint);
             AddWide(settings,releaseCard);
             var ready=Card();AddTitle(ready,"Privacy and diagnostics");
@@ -482,7 +487,13 @@ namespace VaumisDevLauncher
             status.TextChanged+=delegate{if(!translating){string value;if(sourceText.TryGetValue(status,out value)){CurrentCheck.Status=value;diagnosticStatus.Text=value;}}};
             sessionStatus.TextChanged+=delegate{if(!translating){string value;if(sourceText.TryGetValue(sessionStatus,out value)){CurrentCheck.Session=value;RenderWorkspaceState();}}};
             ShowSettingsSection("Appearance");
-            language.SelectedIndexChanged+=delegate{SetLanguage(UiLanguage.CodeAt(language.SelectedIndex));};
+            language.SelectedIndexChanged+=delegate
+            {
+                SetLanguage(UiLanguage.CodeAt(language.SelectedIndex));
+                if(!persistLanguageChoice)return;
+                try{AppearancePreferences.SaveLanguage(appearancePath,uiLanguage,theme.Text,autoUpdates.Checked);}
+                catch(Exception){MessageBox.Show(this,L("Could not save preferences."),L("Settings"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+            };
             autoUpdates.CheckedChanged+=delegate{nextAutomaticCheck=autoUpdates.Checked?DateTime.UtcNow.AddSeconds(3):DateTime.MaxValue;};
             ShowPage("Home");RenderUpdate();
             tool.AccessibleName = "AI development client"; mode.AccessibleName = "Network route";
@@ -544,6 +555,7 @@ namespace VaumisDevLauncher
             if (!offline)
             {
                 RestorePreferences();
+                persistLanguageChoice=true;
                 RestoreOpenBotRoute();
                 RestoreRepairConsent();
                 autoRepair.CheckedChanged+=delegate{if(!restoringRepair)SaveRepairConsent("codex",autoRepair);};
@@ -553,6 +565,11 @@ namespace VaumisDevLauncher
                 timer.Start();
                 NetworkChange.NetworkAddressChanged += NetworkChanged;
                 SystemEvents.PowerModeChanged += PowerChanged;
+            }
+            else if(testAppearancePath!=null)
+            {
+                RestoreAppearance();
+                persistLanguageChoice=true;
             }
             FormClosing += delegate(object sender,FormClosingEventArgs e) {
                 if(managedCliPreview&&e.CloseReason==CloseReason.UserClosing&&MayHaveOwnedCliProcesses()&&MessageBox.Show(this,L("Exit active work in the official clients first. Closing the launcher will stop remaining launcher-owned CLI processes."),L("Disconnect"),MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK){e.Cancel=true;return;}
@@ -1156,6 +1173,7 @@ namespace VaumisDevLauncher
             updateButton.Visible=standalone&&ReleaseUpdate.TrustConfigured;
             checkUpdate.Visible=standalone;
             previewDownload.Visible=standalone&&!ReleaseUpdate.TrustConfigured;
+            previewApply.Visible=previewDownload.Visible;
             storeUpdate.Visible=packageChannel==PackageChannel.Packaged;
             updateButton.Enabled=standalone&&updates.CanInstall(active!=null||updating||updateCheck!=null,ReleaseUpdate.TrustConfigured);
             checkUpdate.Enabled=standalone&&updateCheck==null&&!updating&&ValidRouteInput(mode.Text,proxy.Text);
@@ -1165,6 +1183,7 @@ namespace VaumisDevLauncher
             if(standalone&&!ReleaseUpdate.TrustConfigured&&!String.IsNullOrEmpty(previewSummary))summary=previewSummary;
             updateStatus.Text=summary;
             previewDownload.Enabled=standalone&&!ReleaseUpdate.TrustConfigured&&PreviewFresh()&&updateCheck==null&&!updating;
+            previewApply.Enabled=CanApplyDownloadedPreview();
             bool notice=standalone&&(ReleaseUpdate.TrustConfigured?updates.State==UpdateState.Available&&updates.Fresh:PreviewFresh());
             updateAlert.Enabled=notice;updateAlert.Visible=notice;
             updateCheckDetail.Text=String.IsNullOrEmpty(updateFailure)?(previewCheckedUtc==DateTime.MinValue?"":"Last check (UTC): "+previewCheckedUtc.ToString("yyyy-MM-dd HH:mm")):updateFailure;
@@ -1175,7 +1194,7 @@ namespace VaumisDevLauncher
             updateButton.Tag=updateButton.Enabled?"primary":"secondary";
             ApplyTheme(previewDownload,theme.Text!="Light");ApplyTheme(updateButton,theme.Text!="Light");
             previewDetails.Visible=standalone&&!ReleaseUpdate.TrustConfigured;
-            previewDetails.Text=previewNotice!=null&&PreviewFresh()?(previewNotice.IsPublicRelease?"ZIP SHA-256: ":"EXE SHA-256: ")+previewNotice.Digest:"Unsigned preview: manual download only. Automatic installation is disabled.";
+            previewDetails.Text=previewNotice!=null&&PreviewFresh()?(previewNotice.IsPublicRelease?"ZIP SHA-256: ":"EXE SHA-256: ")+previewNotice.Digest:"Unsigned preview: download and extract the ZIP, check for updates, then use Install preview. No automatic installation.";
             desktop.Enabled=DesktopCanOpen();
             autoUpdates.Enabled=standalone;
             autoRepair.Enabled=autoRepairClaude.Enabled=active==null&&!updating;
@@ -1385,13 +1404,17 @@ namespace VaumisDevLauncher
         private void InstallCurrentPreview()
         {
             if(packageChannel!=PackageChannel.Standalone||active!=null||updating)return;
+            InstallPreviewWithPrompt(Application.ExecutablePath,null);
+        }
+        private void InstallPreviewWithPrompt(string source,PreviewNotice downloaded)
+        {
             using(var dialog=new Form())
             {
                 dialog.Text=L("Install preview");dialog.StartPosition=FormStartPosition.CenterParent;
                 dialog.Size=new Size(660,280);dialog.MinimumSize=new Size(540,260);
                 dialog.Font=Font;dialog.Icon=Icon;
                 var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,AutoScroll=true,Padding=new Padding(16)};
-                var hint=new Label{AutoSize=true,MaximumSize=new Size(560,0),Text=L("Enter the expected SHA-256 from the verified build record. This unsigned preview has no verified publisher. No Windows security settings will be changed.")};
+                var hint=new Label{AutoSize=true,MaximumSize=new Size(560,0),Text=L(downloaded==null?"Enter the expected SHA-256 from the verified build record. This unsigned preview has no verified publisher. No Windows security settings will be changed.":"Enter the EXE SHA-256 from the official release notes, not the ZIP hash. This unsigned preview is not started automatically.")};
                 var digest=new TextBox{MaxLength=64,Dock=DockStyle.Top,RightToLeft=RightToLeft.No};
                 var ok=new WorkspaceButton{Text=L("Install preview"),DialogResult=DialogResult.OK,Enabled=false};
                 var no=new WorkspaceButton{Text=L("Cancel"),DialogResult=DialogResult.Cancel};
@@ -1404,7 +1427,13 @@ namespace VaumisDevLauncher
                 if(active!=null||updating)return;
                 try
                 {
-                    PreviewInstall.InstallCurrent(Application.ExecutablePath,digest.Text.Trim().ToLowerInvariant());
+                    string expected=digest.Text.Trim().ToLowerInvariant();
+                    if(downloaded==null)PreviewInstall.InstallCurrent(source,expected);
+                    else
+                    {
+                        if(!CanApplyDownloadedPreview()||downloaded!=previewNotice)return;
+                        PreviewInstall.InstallDownloaded(source,Application.ExecutablePath,downloaded.Version,expected);
+                    }
                     MessageBox.Show(this,L("Preview installed. Open VDL (Preview) from the Start menu."),L("Install preview"));
                 }
                 catch(Exception){MessageBox.Show(this,L("Installation refused or unavailable. Check the expected checksum and local permissions."),L("Install preview"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}
@@ -1459,6 +1488,24 @@ namespace VaumisDevLauncher
         {
             DateTime now=DateTime.UtcNow;
             return previewNotice!=null&&now>=previewCheckedUtc&&now-previewCheckedUtc<TimeSpan.FromMinutes(30)&&previewNotice.CanOpen(now,false);
+        }
+        private bool CanApplyDownloadedPreview()
+        {
+            return !offlineMode&&!closing&&packageChannel==PackageChannel.Standalone&&!ReleaseUpdate.TrustConfigured&&
+                updateCheck==null&&!updating&&active==null&&!ConnectionWorkerBusy()&&PreviewFresh()&&previewNotice.IsPublicRelease;
+        }
+        private void InstallDownloadedPreview()
+        {
+            if(!CanApplyDownloadedPreview())return;
+            PreviewNotice captured=previewNotice;
+            string source;
+            using(var picker=new OpenFileDialog { Title=L("Choose the extracted VDL executable"), Filter="VDL (*.exe)|*.exe", CheckFileExists=true, Multiselect=false })
+            {
+                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                source=picker.FileName;
+            }
+            if(!CanApplyDownloadedPreview()||captured!=previewNotice)return;
+            InstallPreviewWithPrompt(source,captured);
         }
         private void OpenPreviewDownload()
         {
@@ -1565,7 +1612,7 @@ namespace VaumisDevLauncher
         }
         private void SaveAppearance()
         {
-            new AppearancePreferences(theme.Text,uiLanguage,autoUpdates.Checked).Save(AppearancePreferences.DefaultPath());
+            new AppearancePreferences(theme.Text,uiLanguage,autoUpdates.Checked).Save(appearancePath);
         }
         private void SavePreferences()
         {
@@ -1598,7 +1645,7 @@ namespace VaumisDevLauncher
         {
             try
             {
-                var a=AppearancePreferences.Load(AppearancePreferences.DefaultPath());
+                var a=AppearancePreferences.Load(appearancePath);
                 if(a==null)return;
                 theme.SelectedItem=a.Theme;language.SelectedIndex=UiLanguage.Index(a.Language);autoUpdates.Checked=a.AutoUpdates;
             }
@@ -3099,6 +3146,23 @@ namespace VaumisDevLauncher
                 page.SetOffset(Int32.MaxValue);if(page.ScrollOffset!=page.ScrollRange)return false;
                 page.SetOffset(-1);if(page.ScrollOffset!=0)return false;
             }
+            TraceTest("Selected language survives a fresh dashboard");
+            string savedLanguage=Path.Combine(Path.GetTempPath(),"vaumis-language-ui-"+Guid.NewGuid().ToString("N")+".v1");
+            try
+            {
+                new AppearancePreferences("Dark","fa",false).Save(savedLanguage);
+                using(var first=new Dashboard(true,testAppearancePath:savedLanguage))
+                {
+                    if(first.uiLanguage!="fa")return false;
+                    first.language.SelectedIndex=UiLanguage.Index("en");
+                    if(first.uiLanguage!="en"||AppearancePreferences.Load(savedLanguage).Language!="en")return false;
+                }
+                using(var restarted=new Dashboard(true,testAppearancePath:savedLanguage))
+                {
+                    if(restarted.uiLanguage!="en"||restarted.language.SelectedIndex!=UiLanguage.Index("en")||restarted.autoUpdates.Checked)return false;
+                }
+            }
+            finally{if(File.Exists(savedLanguage))File.Delete(savedLanguage);}
             TraceTest("Construct hidden dashboard");
             using (Dashboard d = new Dashboard(true))
             {

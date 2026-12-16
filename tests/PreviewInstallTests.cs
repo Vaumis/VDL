@@ -18,6 +18,11 @@ internal static class PreviewInstallTests
         string previewLink=Path.Combine(programs,PreviewInstall.ShortcutName),stableLink=Path.Combine(programs,UpdateActivation.ShortcutName);
         try
         {
+            var now=new Version(2,4,53,0);var future=new Version(2,4,54);
+            Check(PreviewInstall.MatchesDownloadedPreview("VAUMIS-Dev-Launcher.exe","VAUMIS Dev Launcher","VDL","2.4.54.0",future,now),"only advertised newer exact preview is accepted");
+            Check(!PreviewInstall.MatchesDownloadedPreview("VAUMIS-Dev-Launcher.exe","VAUMIS Dev Launcher","VDL","2.4.53.0",new Version(2,4,53),now),"same-version or downgrade rejected");
+            Check(!PreviewInstall.MatchesDownloadedPreview("other.exe","VAUMIS Dev Launcher","VDL","2.4.54.0",future,now),"unexpected executable name rejected");
+            Check(!PreviewInstall.MatchesDownloadedPreview("VAUMIS-Dev-Launcher.exe","VAUMIS Dev Launcher","VDL","2.4.55.0",future,now),"wrong advertised version rejected");
             Reject(delegate{PreviewInstall.Stage(source,root,"");});
             Reject(delegate{PreviewInstall.Stage(source,root,next);});
             Check(!Directory.Exists(root),"mismatch performs no install");

@@ -21,6 +21,9 @@ internal static class AppearanceTests
             new AppearancePreferences("Light","fa",true).Save(path);
             var a=AppearancePreferences.Load(path);
             Check(a.Theme=="Light"&&a.Language=="fa"&&a.AutoUpdates,"atomic replacement");
+            AppearancePreferences.SaveLanguage(path,"en","Dark",false);
+            a=AppearancePreferences.Load(path);
+            Check(a.Language=="en"&&a.Theme=="Light"&&a.AutoUpdates,"selecting language persists it without changing saved appearance or update preferences");
             var data=LauncherPreferences.Load(path);
             Check(data.Proxy==""&&data.Project=="","no actual network or project settings persisted");
             LauncherPreferences.Forget(path);Check(!File.Exists(path),"forget appearance");

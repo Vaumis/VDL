@@ -124,6 +124,12 @@ namespace VaumisDevLauncher
         internal static string DefaultPath(){return Path.Combine(Path.GetDirectoryName(LauncherPreferences.DefaultPath()),"appearance.v1");}
         // Reuse bounded, atomic persistence without saving any actual network/project fields.
         internal void Save(string path){new LauncherPreferences("Codex CLI","Direct","","",Theme,Language,AutoUpdates).Save(path);}
+        internal static void SaveLanguage(string path,string language,string fallbackTheme,bool fallbackAutoUpdates)
+        {
+            var prior=Load(path);
+            new AppearancePreferences(prior==null?fallbackTheme:prior.Theme,language,
+                prior==null?fallbackAutoUpdates:prior.AutoUpdates).Save(path);
+        }
         internal static AppearancePreferences Load(string path)
         {
             var p=LauncherPreferences.Load(path);return p==null?null:new AppearancePreferences(p.Theme,p.Language,p.AutoUpdates);

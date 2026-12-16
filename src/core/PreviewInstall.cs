@@ -51,6 +51,25 @@ namespace VaumisDevLauncher
             UpdateActivation.SwitchAndStart(root,programs,source,target,delegate{Verify(target,digest);},ShortcutName);
             return target;
         }
+        internal static bool MatchesDownloadedPreview(string name,string product,string description,string actual,Version expected,Version current)
+        {
+            return expected!=null&&current!=null&&expected.Build>=0&&expected>current&&
+                String.Equals(name,ReleaseUpdate.FileName,StringComparison.OrdinalIgnoreCase)&&
+                product=="VAUMIS Dev Launcher"&&description=="VDL"&&actual==expected.ToString(3)+".0";
+        }
+        internal static void InstallDownloaded(string source,string current,Version expected,string digest)
+        {
+            if(PackageIdentity.Detect()!=PackageChannel.Standalone||ReleaseUpdate.TrustConfigured)
+                throw new InvalidOperationException("Standalone unsigned preview only.");
+            if(!ReleaseUpdate.IsHex(digest))throw new ArgumentException("Expected SHA-256 required.");
+            Verify(source,digest);
+            var info=FileVersionInfo.GetVersionInfo(source);
+            if(!MatchesDownloadedPreview(Path.GetFileName(source),info.ProductName,info.FileDescription,info.FileVersion,expected,ReleaseUpdate.Current))
+                throw new InvalidOperationException("Unexpected preview executable or version.");
+            string target=Stage(source,Root,digest);
+            UpdateActivation.SwitchAndStart(Root,Environment.GetFolderPath(Environment.SpecialFolder.Programs),current,target,
+                delegate{Verify(target,digest);},ShortcutName);
+        }
         internal static void InstallCurrent(string source,string digest)
         {
             if(PackageIdentity.Detect()!=PackageChannel.Standalone)throw new InvalidOperationException("Standalone preview only.");
