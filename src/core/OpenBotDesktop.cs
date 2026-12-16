@@ -15,13 +15,14 @@ namespace VaumisDevLauncher
         internal const string Existing = "OpenBot is running. Quit it before changing its route.";
         internal const string Untrusted = "OpenBot publisher not verified.";
         internal const string Changed = "Network or power state changed. Recheck.";
-        internal readonly RouteProfile Route;
+        internal readonly RouteProfile Route, RetryRoute;
         internal readonly string Failure;
         internal readonly HttpsProbe Network;
         private FileStream pinned;
         private readonly string verifiedPath;
 
-        private OpenBotDesktop(string failure) { Failure = failure; }
+        private OpenBotDesktop(string failure,RouteProfile retryRoute=null,HttpsProbe network=null)
+        { Failure=failure; RetryRoute=retryRoute; Network=network; }
         private OpenBotDesktop(FileStream file, RouteProfile route, HttpsProbe network,string path)
         { pinned = file; Route = route; Network = network; verifiedPath=path; }
 
@@ -143,7 +144,7 @@ namespace VaumisDevLauncher
             try{route=RouteProfile.Select(mode,manual,endpoints);}
             catch(InvalidOperationException){return null;}
             if(expected==null||!expected.SameRoute(route))return null;
-            if(!route.CheckLocalListener(1500,token))throw new IOException("Selected local proxy is unavailable.");
+            if(!route.CheckLocalListener(1500,token))return new HttpsProbe(0,0,7,"Selected local proxy is unavailable.");
             var result=route.Probe(endpoints[0],token);
             token.ThrowIfCancellationRequested();
             try{if(!expected.SameRoute(RouteProfile.Select(mode,manual,endpoints)))return null;}
@@ -179,12 +180,12 @@ namespace VaumisDevLauncher
                 }
                 if (expected != null && !expected.SameRoute(route)) return new OpenBotDesktop(Changed);
                 if(progress!=null)progress.Report(OpenBotCheckStep.CheckProxy);
-                if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.");
+                if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.",verifyService&&!catalog?route:null);
                 if((catalog||verifyService)&&progress!=null)progress.Report(OpenBotCheckStep.ProbeNetwork);
                 HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : verifyService?route.Probe(endpoints[0],token):null;
                 token.ThrowIfCancellationRequested();
                 if ((catalog && !CatalogReady(probe)) || (verifyService && !catalog && !ServiceReady(probe)))
-                    return new OpenBotDesktop(null, null, probe, null);
+                    return new OpenBotDesktop(null,verifyService&&!catalog&&probe.MayObserveSameRoute?route:null,probe);
                 if(progress!=null)progress.Report(OpenBotCheckStep.ConfirmRoute);
                 if (!route.SameRoute(RouteProfile.Select(mode, manual, endpoints))) return new OpenBotDesktop(Changed);
                 var result = new OpenBotDesktop(file, route, probe,path);

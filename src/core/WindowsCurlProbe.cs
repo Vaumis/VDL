@@ -17,6 +17,10 @@ namespace VaumisDevLauncher
         // A received HTTP denial/rate limit, proxy rejection or certificate failure is never retried.
         internal bool TransientTransportFailure
         {get{return Status==0&&(ConnectStatus==0||ConnectStatus==200)&&(ExitCode==28||ExitCode==56);}}
+        // A refused TCP socket can be observed again without changing the route.
+        // It is not a retry for an HTTP denial, proxy rejection, or TLS failure.
+        internal bool MayObserveSameRoute
+        {get{return TransientTransportFailure||(Status==0&&ConnectStatus==0&&ExitCode==7);}}
     }
     internal static class WindowsCurlProbe
     {

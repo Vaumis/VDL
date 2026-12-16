@@ -62,7 +62,7 @@ assert "shell: pwsh" in publish and "shell: powershell" not in publish
 assert "\u0646\u0633\u062e\u0647 \u0622\u0632\u0645\u0627\u06cc\u0634\u06cc" in publish
 assert not any(c in publish for c in ("\u00d8", "\u00d9", "\u00db", "\ufffd"))
 assert "github.repository_id == '1482155174'" in publish
-assert "github.ref == 'refs/heads/release/2.4.55-preview'" in publish and "github.event_name == 'push'" in publish
+assert "github.ref == 'refs/heads/release/2.4.56-preview'" in publish and "github.event_name == 'push'" in publish
 assert "needs: validate" in publish and "contents: write" in publish
 assert "--draft --prerelease --latest=false" in publish
 assert publish.index("gh release download") < publish.index("gh release edit")

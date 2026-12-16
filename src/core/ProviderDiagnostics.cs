@@ -131,6 +131,34 @@ namespace VaumisDevLauncher
                 evidence=="Possible transport interruption"+suffix||
                 evidence=="Possible transport timeout; Possible transport interruption"+suffix;
         }
+        // A first failed check must not become a watcher after an explicit
+        // security rejection. If Doctor was unclassified, only an independent
+        // public transport failure may arm observation of that same route.
+        internal static bool CodexMayArmInitialRecovery(ProbeResult result,bool publicTransportFailed)
+        {
+            if(result==null||result.TimedOut||!result.OutputComplete||(result.ExitCode!=0&&result.ExitCode!=1))return false;
+            string raw=(result.StandardOutput??result.Output??"").Trim();
+            if(raw.Length==0||raw.Length>24000)return false;
+            try
+            {
+                var report=new JavaScriptSerializer{MaxJsonLength=24000,RecursionLimit=24}.DeserializeObject(raw) as Dictionary<string,object>;
+                object schema,overall,data;
+                if(report==null||HasExplicitSecurityEvidence(report)||!report.TryGetValue("schemaVersion",out schema)||!Object.Equals(schema,1)||
+                    !report.TryGetValue("overallStatus",out overall)||(!Object.Equals(overall,"fail")&&!Object.Equals(overall,"warning"))||
+                    !report.TryGetValue("checks",out data))return false;
+                var checks=data as Dictionary<string,object>;
+                if(checks==null)return false;
+                foreach(string key in checks.Keys)
+                    if(key!="network.provider_reachability"&&key!="network.websocket_reachability"&&CheckStatus(checks,key)!="ok")return false;
+                if(CodexSameRouteRetryEligible(result))return true;
+                if(!publicTransportFailed||!Object.Equals(overall,"fail"))return false;
+                string evidence=CodexFailureEvidence(result);
+                return evidence=="Provider HTTP failed; detailed cause not classified. Inspect official Doctor locally."||
+                    evidence=="Provider HTTP failed while WebSocket succeeded; detailed cause not classified. Inspect official Doctor locally.";
+            }
+            catch(ArgumentException){return false;}
+            catch(InvalidOperationException){return false;}
+        }
         internal static bool CodexSameRouteRetryEligible(ProbeResult result)
         {
             return CodexTransientRetryEligible(result)||CodexWebSocketWarningRetryEligible(result);

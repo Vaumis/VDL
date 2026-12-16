@@ -70,6 +70,11 @@ internal static class WindowsCurlProbeTests
         foreach(int exit in new[]{5,6,7,35,60})
             Check(!WindowsCurlProbe.Interpret(Report(exit,"VAUMIS_HTTP:000:000"),false).TransientTransportFailure,"non-retryable failure");
         Check(!WindowsCurlProbe.Interpret(Report(56,"VAUMIS_HTTP:000:407"),true).TransientTransportFailure,"proxy rejection cannot retry");
+        Check(WindowsCurlProbe.Interpret(Report(7,"VAUMIS_HTTP:000:000"),false).MayObserveSameRoute,"initial TCP refusal permits observing the same selected route");
+        foreach(int code in new[]{35,60})
+            Check(!WindowsCurlProbe.Interpret(Report(code,"VAUMIS_HTTP:000:000"),false).MayObserveSameRoute,"TLS failure cannot arm observation");
+        Check(!WindowsCurlProbe.Interpret(Report(7,"VAUMIS_HTTP:000:407"),true).MayObserveSameRoute,"proxy rejection cannot arm observation");
+        Check(!WindowsCurlProbe.Interpret(Report(56,"VAUMIS_HTTP:403:200"),true).MayObserveSameRoute,"provider denial cannot arm observation");
         Check(!WindowsCurlProbe.Interpret(Report(56,"garbled output"),true).TransientTransportFailure,"unrecognized report cannot retry");
         Console.WriteLine("PASS: "+count+" Windows-curl assertions");
         return 0;

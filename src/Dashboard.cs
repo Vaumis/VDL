@@ -828,6 +828,7 @@ namespace VaumisDevLauncher
                 if(!await Task.Run(delegate{return route.CheckLocalListener(1500,own.Token);},own.Token))
                 {
                     own.Token.ThrowIfCancellationRequested();
+                    if(WatchInitialClaudeDesktopTransport(route,generation,own.Token))return;
                     claudeDesktopTone="error";claudeDesktopInventoryEvidence="Configured local proxy is unavailable.";return;
                 }
                 bool apiReachable=false,websiteWarning=false;
@@ -846,6 +847,7 @@ namespace VaumisDevLauncher
                             Write("[claude-desktop] claude.ai returned origin HTTP 403 after api.anthropic.com returned an HTTP response. Desktop session and model access remain unverified.");
                             continue;
                         }
+                        if(probe.MayObserveSameRoute&&WatchInitialClaudeDesktopTransport(route,generation,own.Token))return;
                         claudeDesktopTone="error";
                         claudeDesktopInventoryEvidence=probe.ExitCode==28?"Network request timed out. Review diagnostic details.":"Windows network check failed; Desktop session not verified.";
                         return;
@@ -867,6 +869,18 @@ namespace VaumisDevLauncher
                 claudeDesktopInventoryOperation=null;claudeDesktopProgressClock.Stop();own.Dispose();
                 if(!closing&&!IsDisposed)RenderUpdate();
             }
+        }
+        private bool WatchInitialClaudeDesktopTransport(RouteProfile route,long generation,CancellationToken token)
+        {
+            if(closing||token.IsCancellationRequested||claudeDesktopMonitoringStopped||route==null||
+                !DesktopActivation.IsClaudeDesktopId(claudeDesktopVerifiedId)||
+                Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||!claudeDesktopGuard.TryRevoke(generation))return false;
+            WatchClaudeDesktopRoute(claudeDesktopVerifiedId,route);
+            claudeDesktopRecoveryAttempts=1;
+            claudeDesktopRefreshDue=claudeDesktopRefreshClock.ElapsedMilliseconds+RouteSessionGuard.ReadinessRetryDelayMilliseconds(1);
+            claudeDesktopTone="warning";claudeDesktopInventoryEvidence="Connection not verified";claudeDesktopVerifiedId=null;
+            Write("[claude-desktop] Initial transport unavailable; same-route recovery scheduled. No app opened.");
+            return true;
         }
         private void ClearClaudeDesktopWatch()
         {
@@ -907,7 +921,7 @@ namespace VaumisDevLauncher
                 {
                     HttpsProbe probe=await Task.Run(()=>current.Probe(endpoint,own.Token),own.Token);
                     own.Token.ThrowIfCancellationRequested();
-                    if(!probe.Reachable){transient=probe.TransientTransportFailure;return;}
+                    if(!probe.Reachable){transient=probe.MayObserveSameRoute;return;}
                 }
                 RouteProfile finalRoute=await Task.Run(()=>RouteProfile.Select("System",null,endpoints),own.Token);
                 own.Token.ThrowIfCancellationRequested();
@@ -2140,13 +2154,14 @@ namespace VaumisDevLauncher
         // authorization is still erased, and each worker re-resolves the route before any probe.
         private void RecheckAfterNetworkChange()
         {
-            RouteProfile cli=managedCliPreview&&codexRefreshDue!=Int64.MaxValue&&codexState.Auth&&codexState.Doctor&&
+            RouteProfile cli=managedCliPreview&&codexRefreshDue!=Int64.MaxValue&&codexState.Auth&&(codexState.Doctor||codexRecoveryPending||codexRefresh!=null)&&
                 !codexState.WebsiteWarning&&!codexState.DisconnectPending?codexState.Route:null;
             RouteProfile claude=claudeRefreshDue!=Int64.MaxValue&&claudeState.Auth&&!claudeState.WebsiteWarning&&!claudeState.DisconnectPending?claudeState.Route:null;
             string claudeExe=claudeState.Exe,claudeProject=claudeState.Folder,claudePath=claudeState.SearchPath;
             long claudeDue=claudeRecoveryPending?claudeRefreshDue:0;
             int claudeAttempts=claudeRecoveryAttempts;
             string exe=codexState.Exe,project=codexState.Folder,path=codexState.SearchPath;
+            bool cliDoctorWasConfirmed=codexState.Doctor;
             long cliDue=codexRecoveryPending?codexRefreshDue:0;
             int cliAttempts=codexRecoveryAttempts;
             RouteProfile desktopRoute=managedCliPreview&&!codexDesktopMonitoringStopped&&desktopRefreshDue!=Int64.MaxValue&&
@@ -2158,7 +2173,7 @@ namespace VaumisDevLauncher
             if(cli!=null&&exe!=null&&project!=null)
             {
                 codexState.Route=cli;codexState.Exe=exe;codexState.Folder=project;codexState.SearchPath=path;
-                codexState.Auth=codexState.Doctor=true; // Prior prerequisites only: Guard remains revoked.
+                codexState.Auth=true;codexState.Doctor=cliDoctorWasConfirmed; // Prior prerequisites only: Guard remains revoked.
                 codexState.Status="Connection not verified";
                 codexRecoveryPending=true;codexRecoveryAttempts=cliAttempts;
                 codexRefreshDue=Math.Max(cliDue,codexRefreshClock.ElapsedMilliseconds+10000);
@@ -2501,9 +2516,12 @@ namespace VaumisDevLauncher
         private void ResetOpenBot(bool preserveNetworkWatch=false)
         {
             if(openBotHeartbeat!=null)openBotHeartbeat.Cancel();
-            if(!preserveNetworkWatch)openBotWatchedRoute=null;
-            openBotHeartbeatFailures=0;
-            nextOpenBotHeartbeat=openBotPresenceClock.ElapsedMilliseconds+10000;
+            if(!preserveNetworkWatch||openBotWatchedRoute==null)
+            {
+                openBotWatchedRoute=null;openBotHeartbeatFailures=0;
+                nextOpenBotHeartbeat=openBotPresenceClock.ElapsedMilliseconds+10000;
+            }
+            else nextOpenBotHeartbeat=Math.Max(openBotHeartbeatFailures>0?nextOpenBotHeartbeat:0,openBotPresenceClock.ElapsedMilliseconds+10000);
             openBotGuard.Invalidate();openBotCatalogGuard.Invalidate();
             openBotCatalogTone="neutral";openBotCatalogEvidence="Not checked";
             if(openBotOperation!=null)openBotOperation.Cancel();
@@ -2536,7 +2554,7 @@ namespace VaumisDevLauncher
             if(!renewing)generation=openBotGuard.Begin();
             var operation=new CancellationTokenSource();
             openBotHeartbeat=operation;
-            bool healthy=false,routeChanged=false;
+            bool healthy=false,routeChanged=false,definitiveFailure=false;
             try
             {
                 HttpsProbe result=await Task.Run(()=>OpenBotDesktop.RefreshServiceNetwork(selectedMode,manual,expected,operation.Token));
@@ -2545,6 +2563,7 @@ namespace VaumisDevLauncher
                     !ReferenceEquals(expected,openBotWatchedRoute)||
                     Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
                 routeChanged=result==null;
+                definitiveFailure=result!=null&&!OpenBotDesktop.ServiceReady(result)&&!result.MayObserveSameRoute;
                 if(OpenBotDesktop.ServiceReady(result))
                 {
                     healthy=renewing?openBotGuard.TryRenew(generation):openBotGuard.TryComplete(generation);
@@ -2562,7 +2581,13 @@ namespace VaumisDevLauncher
             {
                 bool relevant=!operation.IsCancellationRequested&&!closing&&!IsDisposed&&!updating&&
                     openBotOperation==null&&ReferenceEquals(expected,openBotWatchedRoute);
-                if(relevant&&routeChanged)
+                if(relevant&&definitiveFailure)
+                {
+                    openBotWatchedRoute=null;openBotGuard.TryRevoke(generation);
+                    openBotRoute=null;openBotNetworkVerifiedAt=-1;
+                    SetOpenBotOutcome(false,"warning","Connection not verified");
+                }
+                else if(relevant&&routeChanged)
                 {
                     // The selected route has not been edited; wait for the last verified
                     // route to return. Never check/authorize an unexpected replacement.
@@ -2718,6 +2743,14 @@ namespace VaumisDevLauncher
                     }
                     else if(check.Route==null)
                     {
+                        if(!launchApp&&check.RetryRoute!=null)
+                        {
+                            openBotWatchedRoute=check.RetryRoute;openBotHeartbeatFailures=1;
+                            nextOpenBotHeartbeat=openBotPresenceClock.ElapsedMilliseconds+RouteSessionGuard.ReadinessRetryDelayMilliseconds(1);
+                            SetOpenBotOutcome(false,"warning","Connection not verified");
+                            Write("[openbot] Initial transport unavailable; same-route recovery scheduled. No app opened.");
+                            return;
+                        }
                         if(check.Failure==OpenBotDesktop.Existing&&expected!=null&&OpenBotNetworkReceiptFresh(priorNetworkReceipt,openBotPresenceClock.ElapsedMilliseconds))
                         {openBotRoute=expected;openBotNetworkVerifiedAt=priorNetworkReceipt;}
                         SetOpenBotOutcome(false,check.Failure==OpenBotDesktop.Existing?"warning":"error",check.Failure??"OpenBot • Connection failed");
@@ -2876,6 +2909,21 @@ namespace VaumisDevLauncher
             owner.Status=value;
             if(owner==CurrentCheck)status.Text=value;
         }
+        // Keep enough non-secret context to repeat the same explicit Connect
+        // request, but do not treat an initial transport failure as a receipt.
+        private bool WatchInitialCliTransport(ClientCheck owner,RouteProfile route,string exe,string project,string path,
+            bool authOk,long generation,CancellationToken token)
+        {
+            if(closing||token.IsCancellationRequested||route==null||!authOk||
+                (owner==codexState&&!managedCliPreview)||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||
+                !owner.Guard.TryRevoke(generation))return false;
+            owner.Route=route;owner.Exe=exe;owner.Folder=project;owner.SearchPath=path;owner.Auth=true;
+            owner.Doctor=false;owner.WebsiteWarning=false;
+            if(owner==codexState)ScheduleCodexRecovery("Initial transport unavailable.");
+            else ScheduleClaudeRecovery("Initial transport unavailable.");
+            WriteActivity("Initial transport unavailable; same-route recovery scheduled. No client opened.");
+            return true;
+        }
         private async void BeginScan(bool offerMissingInstall=false,bool openAfterCheck=false,ClientCheck owner=null)
         {
             if(owner==null)owner=CurrentCheck;
@@ -3006,7 +3054,11 @@ namespace VaumisDevLauncher
                 WriteActivity(profile.Description + " | Windows curl | TLS verification enabled");
                 bool localReady = await Task.Run(delegate { return profile.CheckLocalListener(1500, own.Token); }, own.Token);
                 own.Token.ThrowIfCancellationRequested();
-                if (!localReady) throw new InvalidOperationException("The selected local HTTP proxy is not accepting TCP connections. Start the configured proxy or review its port. No fallback route attempted.");
+                if(!localReady)
+                {
+                    if(WatchInitialCliTransport(owner,profile,exe,full,searchPath,authOk,generation,own.Token))return;
+                    throw new InvalidOperationException("The selected local HTTP proxy is not accepting TCP connections. Start the configured proxy or review its port. No fallback route attempted.");
+                }
                 bool websiteWarning=false,claudeApiReachable=false;
                 foreach (Uri endpoint in endpoints)
                 {
@@ -3039,6 +3091,7 @@ namespace VaumisDevLauncher
                             WriteActivity("[claude] claude.ai returned origin HTTP 403 after api.anthropic.com returned an HTTP response. CLI launch withheld; account and model access remain unverified.");
                             continue;
                         }
+                        if(result.MayObserveSameRoute&&WatchInitialCliTransport(owner,profile,exe,full,searchPath,authOk,generation,own.Token))return;
                         SetCheckStatus(owner,result.ExitCode==28?"Network request timed out. Review diagnostic details.":endpoint.Host + ": " + result.Detail);
                         Stage(0, "Endpoint check stopped",owner);
                         WriteActivity("No alternate route or automatic retry will be attempted. Consult the provider's official support and access policies if access was denied.");
@@ -3078,6 +3131,8 @@ namespace VaumisDevLauncher
                         }
                         if(!doctorOk)WriteActivity("[codex] Readiness unconfirmed. Review official network diagnostics; no account or route change attempted.");
                     }
+                    if(!doctorOk&&ProviderDiagnostics.CodexMayArmInitialRecovery(doctor,websiteWarning)&&
+                        WatchInitialCliTransport(owner,profile,exe,full,searchPath,authOk,generation,own.Token))return;
                 }
                 if(selectedTool=="codex"&&websiteWarning&&(!authOk||!doctorOk))
                 {
@@ -3454,7 +3509,7 @@ namespace VaumisDevLauncher
                     q.active=null;q.runningCliCheck=null;
                 }
                 TraceTest("Shown-window action test");
-                return UserActionSmokeTest()&&ManagedNetworkRecoveryFixture()&&ManagedPreviewSmokeTest();
+                return UserActionSmokeTest()&&InitialTransportWatchFixture()&&ManagedNetworkRecoveryFixture()&&ManagedPreviewSmokeTest();
             }
         }
         private static bool RecoveryFixtureTest()
@@ -3568,6 +3623,30 @@ namespace VaumisDevLauncher
             return grid.ColumnCount==4&&row>=0&&grid.GetRow(open)==row&&grid.GetRow(stop)==row&&grid.GetRow(evidence)==row+1&&
                 grid.GetColumn(check)==1&&grid.GetColumn(open)==2&&grid.GetColumn(stop)==3&&grid.GetColumnSpan(evidence)==4&&
                 (!grid.Visible||check.Top==open.Top&&open.Top==stop.Top&&check.Height==open.Height&&open.Height==stop.Height);
+        }
+        private static bool InitialTransportWatchFixture()
+        {
+            TraceTest("Initial TCP outage scopes recovery without granting launch");
+            using(var d=new Dashboard(true,null,null,null,null,true))
+            {
+                RouteProfile route=new RouteProfile(null);
+                string project=Path.GetTempPath();
+                long initial=d.codexState.Guard.Begin();
+                if(d.WatchInitialCliTransport(d.codexState,route,"synthetic.exe",project,null,false,initial,CancellationToken.None)||
+                    d.codexRecoveryPending||d.codexState.Guard.IsFresh())return false;
+                if(!d.WatchInitialCliTransport(d.codexState,route,"synthetic.exe",project,null,true,initial,CancellationToken.None)||
+                    !d.codexRecoveryPending||d.codexState.Doctor||d.codexState.Guard.IsFresh()||d.CanOpenCli(d.codexState))return false;
+                d.desktopRegistration="OpenAI.Codex_2p2nqsd0c76g0!App";
+                long desktop=d.desktopGuard.Begin();
+                if(d.WatchInitialCodexDesktopTransport(route,"unknown",desktop,CancellationToken.None)||d.desktopRecoveryPending)return false;
+                if(!d.WatchInitialCodexDesktopTransport(route,"ok",desktop,CancellationToken.None)||
+                    !d.desktopRecoveryPending||d.desktopGuard.IsFresh()||d.DesktopCanOpen())return false;
+                d.RecheckAfterNetworkChange();
+                if(!d.codexRecoveryPending||d.codexState.Doctor||!d.desktopRecoveryPending||
+                    d.codexState.Guard.IsFresh()||d.desktopGuard.IsFresh())return false;
+                d.Invalidate("Route changed.");
+                return !d.codexRecoveryPending&&!d.desktopRecoveryPending;
+            }
         }
         private static bool ManagedNetworkRecoveryFixture()
         {
@@ -4222,7 +4301,7 @@ namespace VaumisDevLauncher
         private void MaintainCodexReadiness()
         {
             if(offlineMode||closing||codexRefresh!=null||updating||launchPending||Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||(activityRunning&&activityClient=="codex"))return;
-            if(codexState.Route==null||!codexState.Auth||!codexState.Doctor||codexState.WebsiteWarning||(!codexRecoveryPending&&!codexState.Guard.IsFresh()&&!CanRecoverExpiredCodex()))return;
+            if(codexState.Route==null||!codexState.Auth||(!codexState.Doctor&&!codexRecoveryPending)||codexState.WebsiteWarning||(!codexRecoveryPending&&!codexState.Guard.IsFresh()&&!CanRecoverExpiredCodex()))return;
             if(codexRefreshClock.ElapsedMilliseconds>=codexRefreshDue)RefreshCodexReadiness();
         }
         private async void RefreshCodexReadiness()
@@ -4264,6 +4343,13 @@ namespace VaumisDevLauncher
                 ProbeResult auth=await Task.Run(delegate{return DiagnosticRunner.Run(authInfo,10000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(auth.TimedOut||!auth.OutputComplete||auth.ExitCode!=0){failure="Local sign-in not confirmed";return;}
+                if(!codexState.Doctor)
+                {
+                    // Before the first successful Doctor result, rerun the public preflight.
+                    // This prevents repeatedly invoking Doctor through an unresolved outage.
+                    HttpsProbe bad=await ProbeRouteUntilFailure(profile,endpoints,own.Token);
+                    if(bad!=null){transient=bad.MayObserveSameRoute;return;}
+                }
                 ProcessStartInfo doctorInfo=CliPathGuard.Create(exe,"doctor --network-only --json",false,Environment.SystemDirectory,path);profile.Apply(doctorInfo);
                 ProbeResult doctor=await Task.Run(delegate{return DiagnosticRunner.Run(doctorInfo,45000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
@@ -4309,6 +4395,7 @@ namespace VaumisDevLauncher
                     codexState.Status="Network diagnostics passed; launch readiness renewed. Live model session not tested.";
                 }
                 else if(!codexState.Guard.TryCompleteRefresh(lease,startedAt))return;
+                codexState.Doctor=true;
                 ScheduleCodexRefresh();renewed=true;Write("[codex] Automatic network recheck passed; launch readiness renewed. Live model session not tested.");
             }
             catch(OperationCanceledException){}
@@ -4443,7 +4530,7 @@ namespace VaumisDevLauncher
                             Write("[claude] claude.ai origin HTTP 403; api.anthropic.com remains reachable. CLI launch withheld; no model access inferred.");
                             continue;
                         }
-                        transient=probe.TransientTransportFailure;
+                        transient=probe.MayObserveSameRoute;
                         failure=probe.ExitCode==28?"Network request timed out. Review diagnostic details.":"Claude network check failed; account status and model access remain unverified.";
                         return;
                     }
@@ -4480,6 +4567,29 @@ namespace VaumisDevLauncher
                 }
                 claudeRefresh=null;own.Dispose();if(!closing)RenderUpdate();
             }
+        }
+        private static Task<HttpsProbe> ProbeRouteUntilFailure(RouteProfile route,Uri[] endpoints,CancellationToken token)
+        {
+            return Task.Run(delegate
+            {
+                foreach(Uri endpoint in endpoints)
+                {
+                    token.ThrowIfCancellationRequested();
+                    HttpsProbe probe=route.Probe(endpoint,token);
+                    if(!probe.Reachable)return probe;
+                }
+                return (HttpsProbe)null;
+            },token);
+        }
+        private bool WatchInitialCodexDesktopTransport(RouteProfile profile,string health,long generation,CancellationToken token)
+        {
+            if(!managedCliPreview||closing||codexDesktopMonitoringStopped||token.IsCancellationRequested||health!="ok"||
+                !DesktopActivation.IsSupportedId(desktopRegistration)||profile==null||
+                Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||!desktopGuard.TryRevoke(generation))return false;
+            desktopVerifiedRoute=profile;
+            ScheduleDesktopRecovery("Initial transport unavailable.");
+            WriteActivity("Initial transport unavailable; same-route recovery scheduled. No app opened.");
+            return true;
         }
         private void RecordDesktopNetworkSuccess(RouteProfile route)
         {
@@ -4594,6 +4704,11 @@ namespace VaumisDevLauncher
                 own.Token.ThrowIfCancellationRequested();
                 if(DesktopActivation.PackageHealth(package)!="ok"){failure="Desktop package or registration needs attention.";return;}
                 if(!await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token)){failure="Configured local proxy is unavailable.";transient=true;return;}
+                if(recovering)
+                {
+                    HttpsProbe bad=await ProbeRouteUntilFailure(profile,endpoints,own.Token);
+                    if(bad!=null){transient=bad.MayObserveSameRoute;return;}
+                }
                 ProcessStartInfo bundled=DesktopActivation.BundledDoctor();profile.Apply(bundled);
                 ProbeResult doctor=await Task.Run(delegate{return DiagnosticRunner.Run(bundled,65000,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
@@ -4712,7 +4827,11 @@ namespace VaumisDevLauncher
                 WriteActivity("Windows configured route: "+profile.Description+" | TLS verification enabled");
                 bool listener=await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
-                if(!listener){desktopTone="error";desktopEvidence="Configured local proxy is unavailable.";WriteActivity("Configured local proxy is unavailable; no route change attempted.");return;}
+                if(!listener)
+                {
+                    if(WatchInitialCodexDesktopTransport(profile,health,desktopGeneration,own.Token))return;
+                    desktopTone="error";desktopEvidence="Configured local proxy is unavailable.";WriteActivity("Configured local proxy is unavailable; no route change attempted.");return;
+                }
                 int completed=4;SetActivityProgress(completed,8,false);
                 foreach(var endpoint in endpoints)
                 {
@@ -4731,7 +4850,11 @@ namespace VaumisDevLauncher
                         own.Token.ThrowIfCancellationRequested();
                         WriteActivity(endpoint.Host+" recheck: "+probe.Detail+"; origin status="+probe.Status+"; proxy CONNECT="+probe.ConnectStatus);
                     }
-                    if(!probe.Reachable){desktopTone="error";desktopEvidence=probe.ExitCode==28?"Network request timed out. Review diagnostic details.":"Windows network check failed; Desktop session not verified.";return;}
+                    if(!probe.Reachable)
+                    {
+                        if(probe.MayObserveSameRoute&&WatchInitialCodexDesktopTransport(profile,health,desktopGeneration,own.Token))return;
+                        desktopTone="error";desktopEvidence=probe.ExitCode==28?"Network request timed out. Review diagnostic details.":"Windows network check failed; Desktop session not verified.";return;
+                    }
                     SetActivityProgress(++completed,8,false);
                 }
                 SetActivityStep("Checking bundled Desktop engine");
@@ -4758,7 +4881,11 @@ namespace VaumisDevLauncher
                 if(nativeDoctor.ExitCode==91||nativeDoctor.ExitCode==92||nativeDoctor.ExitCode==93)desktopEvidence="Desktop engine verification incomplete; see diagnostics.";
                 else if(health=="ok"&&nativeConfirmed&&desktopGuard.TryComplete(desktopGeneration))
                 {RecordDesktopNetworkSuccess(profile);}
-                else {desktopTone="warning";desktopEvidence="Desktop found; connection not verified.";}
+                else
+                {
+                    if(ProviderDiagnostics.CodexMayArmInitialRecovery(nativeDoctor,false)&&WatchInitialCodexDesktopTransport(profile,health,desktopGeneration,own.Token))return;
+                    desktopTone="warning";desktopEvidence="Desktop found; connection not verified.";
+                }
                 desktopRepairSuggested=false;
                 // Public HTTPS and the app process are distinct from the authenticated Desktop transport.
                 WriteActivity("Public HTTPS passed. Review bundled engine and runtime evidence separately; no package reset or configuration change performed.");

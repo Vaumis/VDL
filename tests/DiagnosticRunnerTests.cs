@@ -138,6 +138,8 @@ internal static class DiagnosticRunnerTests
         structured.Output="{\"schemaVersion\":1,\"overallStatus\":\"fail\",\"checks\":{\"network.provider_reachability\":{\"id\":\"network.provider_reachability\",\"status\":\"fail\",\"details\":{\"error\":\"unclassified provider HTTP failure\"}},\"network.websocket_reachability\":{\"id\":\"network.websocket_reachability\",\"status\":\"ok\"}}}";
         Check(ProviderDiagnostics.CodexFailureEvidence(structured).Contains("while WebSocket succeeded"),"HTTP failure with healthy WebSocket is explicit");
         string splitJson=structured.Output;
+        Check(ProviderDiagnostics.CodexMayArmInitialRecovery(structured,true),"public TCP failure can arm observation after an unclassified Doctor failure");
+        Check(!ProviderDiagnostics.CodexMayArmInitialRecovery(structured,false),"unclassified Doctor failure alone does not arm observation");
         Check(ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"isolated HTTP fail with healthy WebSocket allows delayed background observation");
         Check(!ProviderDiagnostics.CodexSameRouteRetryEligible(structured),"split observation does not enable initial or immediate retry");
         ProviderDiagnostics.CodexJsonSummary(structured,out confirmed);
@@ -157,6 +159,7 @@ internal static class DiagnosticRunnerTests
         {
             structured.Output=metadataSplit.Replace("\"certificate\":\"verified\"","\"certificate\":\"verified\",\"error\":\""+negativeEvidence+"\"");
             Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"explicit negative evidence outside HTTP check refused");
+            Check(!ProviderDiagnostics.CodexMayArmInitialRecovery(structured,true),"external security rejection refused even with public TCP failure");
         }
         structured.Output=metadataSplit.Replace("\"TLS\":\"enabled\"","\"tlsVerified\":false");
         Check(!ProviderDiagnostics.CodexBackgroundSplitRecheckEligible(structured),"explicit false TLS verification refused");

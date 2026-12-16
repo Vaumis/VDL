@@ -3,8 +3,8 @@ on:
   push:
     branches:
       - main
-      - review/network-recovery-2455
-      - release/2.4.55-preview
+      - review/network-recovery-2456
+      - release/2.4.56-preview
     paths:
       - 'src/**'
       - 'assets/**'
@@ -163,7 +163,7 @@ jobs:
   publish-2-4-54-preview:
     # One owner-authorized preview only. Never publish from pull_request,
     # main, other branches or manual dispatch. No write token in build job.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.55-preview' && github.repository_id == '1482155174'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.56-preview' && github.repository_id == '1482155174'
     needs: validate
     runs-on: windows-latest
     timeout-minutes: 5
@@ -184,14 +184,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v2.4.55-preview'
+          $tag = 'v2.4.56-preview'
           $expected = @('BUILD-MANIFEST.json','Device-Readiness.ps1','Install-Preview.ps1','SHA256SUMS.txt','VAUMIS-Dev-Launcher.exe')
           $actual = @(Get-ChildItem -LiteralPath verified-build -Force | Select-Object -ExpandProperty Name)
           if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) { throw 'Unexpected release inventory' }
           $manifest = Get-Content -LiteralPath verified-build/BUILD-MANIFEST.json -Raw | ConvertFrom-Json
           $exe = Get-Item -LiteralPath verified-build/VAUMIS-Dev-Launcher.exe
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($manifest.version -ne '2.4.55' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.55.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
+          if ($manifest.version -ne '2.4.56' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.56.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
           if ((Get-Content -LiteralPath verified-build/SHA256SUMS.txt -Raw).Trim() -ne "$hash  VAUMIS-Dev-Launcher.exe") { throw 'Checksum inventory mismatch' }
           # Do not replace an existing tag or release, including a draft.
           $existing = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref'
@@ -200,13 +200,14 @@ jobs:
           $releases = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[].tag_name'
           if ($LASTEXITCODE -ne 0) { throw 'Could not verify release availability' }
           if ($releases -contains $tag) { throw 'Release already exists; refusing overwrite' }
-          $zip = 'VDL-2.4.55.zip'
+          $zip = 'VDL-2.4.56.zip'
           Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath verified-build | Select-Object -ExpandProperty FullName) -DestinationPath $zip
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$zipHash  $zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
           $notes = @"
           ## Development preview / نسخه آزمایشی
           - All launcher cards keep checking the last verified route after temporary network or VPN interruptions, with bounded retries and slow follow-up when rapid recovery is exhausted.
+          - A first Connect that reaches an eligible temporary transport failure now stays under observation on the same selected route, even without an earlier successful receipt.
           - Readiness stays unverified until a fresh positive result. Explicit stop, route edits, and definitive sign-in or policy failures still require user action.
           - Claude Desktop now checks the registered client and Windows HTTPS route in the background. OpenBot stays monitored when another card is selected and never shows network success from app presence alone.
           - Adds an explicit preview install action for an extracted executable matching the advertised version and the EXE SHA-256 from official release notes. It preserves the previous version and does not launch unsigned code automatically.
@@ -238,7 +239,7 @@ jobs:
 
           # Do not expose a partial upload. An interrupted attempt leaves a draft for review.
           $checksumHash = (Get-FileHash -LiteralPath "$zip.sha256" -Algorithm SHA256).Hash.ToLowerInvariant()
-          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --draft --prerelease --latest=false --title 'VDL 2.4.55 Preview' --notes-file $notesPath
+          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --draft --prerelease --latest=false --title 'VDL 2.4.56 Preview' --notes-file $notesPath
           if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
           function Read-Release {
             $json = gh release view $tag --json tagName,isPrerelease,isDraft,body,assets,targetCommitish
