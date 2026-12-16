@@ -1194,7 +1194,7 @@ namespace VaumisDevLauncher
             updateButton.Tag=updateButton.Enabled?"primary":"secondary";
             ApplyTheme(previewDownload,theme.Text!="Light");ApplyTheme(updateButton,theme.Text!="Light");
             previewDetails.Visible=standalone&&!ReleaseUpdate.TrustConfigured;
-            previewDetails.Text=previewNotice!=null&&PreviewFresh()?(previewNotice.IsPublicRelease?"ZIP SHA-256: ":"EXE SHA-256: ")+previewNotice.Digest:"Unsigned preview: download and extract the ZIP, check for updates, then use Install preview. No automatic installation.";
+            previewDetails.Text=previewNotice!=null&&PreviewFresh()?(previewNotice.IsPublicRelease?"ZIP SHA-256: ":"EXE SHA-256: ")+previewNotice.Digest:"Checks release metadata only. No automatic installation.";
             desktop.Enabled=DesktopCanOpen();
             autoUpdates.Enabled=standalone;
             autoRepair.Enabled=autoRepairClaude.Enabled=active==null&&!updating;
@@ -1414,12 +1414,12 @@ namespace VaumisDevLauncher
                 dialog.Size=new Size(660,280);dialog.MinimumSize=new Size(540,260);
                 dialog.Font=Font;dialog.Icon=Icon;
                 var panel=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,AutoScroll=true,Padding=new Padding(16)};
-                var hint=new Label{AutoSize=true,MaximumSize=new Size(560,0),Text=L(downloaded==null?"Enter the expected SHA-256 from the verified build record. This unsigned preview has no verified publisher. No Windows security settings will be changed.":"Enter the EXE SHA-256 from the official release notes, not the ZIP hash. This unsigned preview is not started automatically.")};
+                var hint=new Label{AutoSize=true,MaximumSize=new Size(560,0),Text=L("Enter the expected SHA-256 from the verified build record. This unsigned preview has no verified publisher. No Windows security settings will be changed.")};
                 var digest=new TextBox{MaxLength=64,Dock=DockStyle.Top,RightToLeft=RightToLeft.No};
                 var ok=new WorkspaceButton{Text=L("Install preview"),DialogResult=DialogResult.OK,Enabled=false};
                 var no=new WorkspaceButton{Text=L("Cancel"),DialogResult=DialogResult.Cancel};
                 digest.TextChanged+=delegate{ok.Enabled=ReleaseUpdate.IsHex(digest.Text.Trim().ToLowerInvariant());};
-                AddWide(panel,hint);AddWide(panel,digest);AddWide(panel,Actions(ok,no));
+                AddWide(panel,hint);AddWide(panel,new Label{AutoSize=true,Text="EXE SHA-256"});AddWide(panel,digest);AddWide(panel,Actions(ok,no));
                 dialog.Controls.Add(panel);dialog.AcceptButton=ok;dialog.CancelButton=no;
                 if(UiLanguage.IsRtl(uiLanguage)){panel.RightToLeft=RightToLeft.Yes;digest.RightToLeft=RightToLeft.No;}
                 ApplyTheme(dialog,theme.Text=="Dark");
@@ -1499,7 +1499,7 @@ namespace VaumisDevLauncher
             if(!CanApplyDownloadedPreview())return;
             PreviewNotice captured=previewNotice;
             string source;
-            using(var picker=new OpenFileDialog { Title=L("Choose the extracted VDL executable"), Filter="VDL (*.exe)|*.exe", CheckFileExists=true, Multiselect=false })
+            using(var picker=new OpenFileDialog { Title=L("Install preview"), Filter="VDL (*.exe)|*.exe", CheckFileExists=true, Multiselect=false })
             {
                 if(picker.ShowDialog(this)!=DialogResult.OK)return;
                 source=picker.FileName;
