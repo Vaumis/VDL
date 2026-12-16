@@ -8,6 +8,15 @@ namespace VaumisDevLauncher
     internal sealed class RouteSessionGuard
     {
         internal const int MaxAutomaticRecoveryAttempts=5;
+        internal const int PersistentObservationIntervalMilliseconds=600000;
+        // After the bounded quick recovery window, do one low-frequency probe.
+        // Only a genuinely positive full check can restore a launch lease.
+        internal static bool IsSparseRecovery(int attempts)
+        {return attempts>=MaxAutomaticRecoveryAttempts;}
+        internal static int AdvanceRecoveryAttempt(int attempt)
+        {return attempt>=MaxAutomaticRecoveryAttempts?MaxAutomaticRecoveryAttempts+1:Math.Max(0,attempt)+1;}
+        internal static int ReadinessRetryDelayMilliseconds(int attempt)
+        {return attempt>MaxAutomaticRecoveryAttempts?PersistentObservationIntervalMilliseconds:RecoveryDelayMilliseconds(attempt);}
         // Keep the two-minute launch lease unchanged. Reduce routine Codex CLI
         // probe frequency without treating a stale lease as authorization.
         internal const int CodexRefreshIntervalMilliseconds=60000;

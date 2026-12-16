@@ -106,7 +106,19 @@ internal static class RouteSessionGuardTests
         Check(RouteSessionGuard.RecoveryDelayMilliseconds(2)==60000,"second transient retry waits 60 seconds");
         Check(RouteSessionGuard.RecoveryDelayMilliseconds(3)==120000,"third transient retry waits 120 seconds");
         Check(RouteSessionGuard.RecoveryDelayMilliseconds(4)==300000&&RouteSessionGuard.RecoveryDelayMilliseconds(50)==300000,"retry backoff caps at five minutes");
-        Check(RouteSessionGuard.MaxAutomaticRecoveryAttempts==5,"automatic recovery attempts are bounded");
+        Check(RouteSessionGuard.MaxAutomaticRecoveryAttempts==5,"rapid recovery attempts are bounded");
+        Check(!RouteSessionGuard.IsSparseRecovery(0)&&!RouteSessionGuard.IsSparseRecovery(4),"initial retries stay in rapid recovery");
+        Check(RouteSessionGuard.IsSparseRecovery(5)&&RouteSessionGuard.IsSparseRecovery(6),"exhausted recovery uses sparse observations");
+        Check(RouteSessionGuard.PersistentObservationIntervalMilliseconds==600000,"sparse observations wait ten minutes");
+        Check(RouteSessionGuard.AdvanceRecoveryAttempt(0)==1&&RouteSessionGuard.AdvanceRecoveryAttempt(4)==5,"first five observations are bounded");
+        Check(RouteSessionGuard.AdvanceRecoveryAttempt(5)==6&&RouteSessionGuard.AdvanceRecoveryAttempt(6)==6,"counter saturates in sparse mode");
+        Check(RouteSessionGuard.ReadinessRetryDelayMilliseconds(5)==300000&&RouteSessionGuard.ReadinessRetryDelayMilliseconds(6)==600000,"sparse cadence cannot become a tight loop");
+        g.Invalidate();
+        Check(!g.IsFresh(),"waiting for sparse recovery cannot enable launch");
+        long sparse=g.Begin();
+        Check(!g.IsFresh()&&g.TryRevoke(sparse),"one failed sparse observation leaves the launch gate locked");
+        sparse=g.Begin();
+        Check(!g.IsFresh()&&g.TryComplete(sparse)&&g.IsFresh(),"only a successful fresh observation restores readiness");
         // A serialized worker can delay a Desktop timer beyond the lease.
         // Scheduled recovery must never silently grant launch or revive an
         // explicitly invalidated route.
