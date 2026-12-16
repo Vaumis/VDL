@@ -2178,7 +2178,9 @@ namespace VaumisDevLauncher
                 desktopRecoveryPending=true;desktopRecoveryAttempts=desktopAttempts;
                 desktopRefreshDue=Math.Max(desktopDue,desktopRefreshClock.ElapsedMilliseconds+10000);
             }
-            if(codexRecoveryPending||desktopRecoveryPending||claudeRecoveryPending||claudeDesktopWatchedRoute!=null)RenderUpdate();
+            // Invalidation also needs to refresh the visible actions in an opted-out
+            // window with no armed observer. Never leave a stale enabled Open button.
+            RenderUpdate();
         }
         private void BeginActivity(string client,bool cli,string step)
         {
@@ -4169,7 +4171,11 @@ namespace VaumisDevLauncher
                 d.ScheduleCodexRefresh();
                 d.RecheckAfterNetworkChange();
                 // The legacy/opted-out window must not rearm managed Codex watchers.
-                TraceTest("Legacy network notification does not restart managed monitoring");
+                TraceTest("Legacy network notification: desktopPending="+d.desktopRecoveryPending+"; desktopRoute="+(d.desktopVerifiedRoute!=null)+
+                    "; desktopFresh="+d.desktopGuard.IsFresh()+"; desktopOpen="+d.desktopHome.Enabled+
+                    "; cliPending="+d.codexRecoveryPending+"; cliRoute="+(d.codexState.Route!=null)+
+                    "; cliFresh="+d.codexState.Guard.IsFresh()+"; cliOpen="+d.codexOpen.Enabled+
+                    "; sameSession="+(d.codexState.Session==cliSession));
                 if(d.desktopRecoveryPending||d.desktopVerifiedRoute!=null||d.desktopGuard.IsFresh()||
                     d.desktopHome.Enabled||d.codexRecoveryPending||d.codexState.Route!=null||
                     d.codexState.Guard.IsFresh()||d.codexOpen.Enabled||d.codexState.Session!=cliSession)return false;
