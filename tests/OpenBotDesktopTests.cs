@@ -27,9 +27,10 @@ internal static class OpenBotDesktopTests
             "no shell, project path or arguments");
         Check(app.EnvironmentVariables["HTTPS_PROXY"] == url && app.EnvironmentVariables["HTTP_PROXY"] == url, "selected proxy");
         Check(app.EnvironmentVariables["NO_PROXY"] == "localhost,127.0.0.1,::1", "loopback stays local");
+        Check(app.EnvironmentVariables["NODE_USE_ENV_PROXY"] == "1", "proxied OpenBot child opts Node fetch into the route");
         var direct = OpenBotDesktop.LaunchInfo(RouteProfile.Select("Direct", "", null));
         foreach (string key in new[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "WS_PROXY", "WSS_PROXY", "NODE_OPTIONS",
-            "ELECTRON_RUN_AS_NODE", "NODE_TLS_REJECT_UNAUTHORIZED", "SSLKEYLOGFILE" })
+            "ELECTRON_RUN_AS_NODE", "NODE_TLS_REJECT_UNAUTHORIZED", "SSLKEYLOGFILE", "NODE_USE_ENV_PROXY" })
             Check(direct.EnvironmentVariables[key] == null, "clean child: " + key);
         Check(app.EnvironmentVariables["HTTPS_PROXY"] == url && Environment.GetEnvironmentVariable("HTTPS_PROXY") == before,
             "isolated launch environments");
@@ -86,6 +87,17 @@ internal static class OpenBotDesktopTests
         foreach (int code in new[] { 200, 301, 401, 403, 404, 429, 500 })
             Check(OpenBotDesktop.CatalogReady(new HttpsProbe(code, 200, 0, "")) == (code == 200), "strict HTTP status");
         Check(!OpenBotDesktop.CatalogReady(new HttpsProbe(200, 200, 60, "")), "transport failure");
+        foreach(int code in new[]{0,200,204,301,399,400,403,429,503})
+            Check(OpenBotDesktop.ServiceReady(new HttpsProbe(code,200,0,""))==(code>=200&&code<400),
+                "public reachability is not provider auth");
+        Check(!OpenBotDesktop.ServiceReady(null),"no receipt, no green");
+        Check(!OpenBotDesktop.ServiceReady(new HttpsProbe(200,200,28,"")),"transport timeout never green");
+        Check(OpenBotDesktop.RefreshServiceNetwork("Manual","http://127.0.0.1:38766/",route,CancellationToken.None)==null,
+            "background heartbeat cannot change the previous proxy or send a request");
+        bool cancelledRefresh=false;
+        try{OpenBotDesktop.RefreshServiceNetwork("Manual",url,route,new CancellationToken(true));}
+        catch(OperationCanceledException){cancelledRefresh=true;}
+        Check(cancelledRefresh,"cancelled heartbeat performs no route discovery");
         bool cancelled = false;
         try { using (OpenBotDesktop.Check("System", "", true, null, new CancellationToken(true))) { } }
         catch (OperationCanceledException) { cancelled = true; }

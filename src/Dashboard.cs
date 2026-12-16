@@ -37,7 +37,11 @@ namespace VaumisDevLauncher
         private readonly TextBox openBotFolder=new TextBox{ReadOnly=true};
         private readonly WorkspaceButton openBotProjectBrowse=new WorkspaceButton{Text="Browse"};
         private CancellationTokenSource openBotOperation;
-        private RouteProfile openBotRoute;
+        private RouteProfile openBotRoute,openBotWatchedRoute;
+        private CancellationTokenSource openBotHeartbeat;
+        private long nextOpenBotHeartbeat;
+        private int openBotHeartbeatFailures;
+        private const int OpenBotHeartbeatIntervalMilliseconds=60000;
         private string openBotEvidence="Not checked",openBotTone="neutral";
         private bool openBotSelected,openBotRunning,openBotCheckingCatalog;
         private string openBotCatalogTone="neutral",openBotCatalogEvidence="Not checked";
@@ -500,6 +504,7 @@ namespace VaumisDevLauncher
             timer.Tick += delegate
             {
                 ObserveOpenBotProcess();
+                if(connectionQueue.Count==0&&!ConnectionWorkerBusy())MaintainOpenBotReadiness();
                 if(openBotRoute!=null&&!openBotGuard.IsFresh())
                 {
                     // Expired preflight evidence is not a disconnect or a stopped desktop client.
@@ -2081,7 +2086,7 @@ namespace VaumisDevLauncher
         private void Invalidate(string reason,bool cancelOperation=true)
         {
             connectionQueue.Clear();
-            if(reason=="Network or power state changed. Recheck.")ResetOpenBot();
+            if(reason=="Network or power state changed. Recheck.")ResetOpenBot(true);
             if(reason=="Route changed."||reason=="Proxy changed."||reason=="Network or power state changed. Recheck."){if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel();claudeDesktopGuard.Invalidate();claudeDesktopVerifiedId=null;claudeDesktopTone="neutral";claudeDesktopInventoryEvidence="Connection not verified";StopDesktopRefresh();desktopRecoveryPending=false;desktopRecoveryAttempts=0;desktopRefreshDue=Int64.MaxValue;desktopGuard.Invalidate();desktopVerifiedRoute=null;desktopRegistration=null;desktopTone="neutral";desktopRepairSuggested=false;desktopEvidence="Desktop found; connection not verified.";desktopLaunchEvidence=null;}
             StopCodexRefresh();StopClaudeRefresh();
             codexState.Reset();claudeState.Reset(); launch.Enabled = false;desktop.Enabled=DesktopCanOpen();
@@ -2290,8 +2295,12 @@ namespace VaumisDevLauncher
             finally{restoringOpenBotRoute=false;}
         }
 
-        private void ResetOpenBot()
+        private void ResetOpenBot(bool preserveNetworkWatch=false)
         {
+            if(openBotHeartbeat!=null)openBotHeartbeat.Cancel();
+            if(!preserveNetworkWatch)openBotWatchedRoute=null;
+            openBotHeartbeatFailures=0;
+            nextOpenBotHeartbeat=openBotPresenceClock.ElapsedMilliseconds+10000;
             openBotGuard.Invalidate();openBotCatalogGuard.Invalidate();
             openBotCatalogTone="neutral";openBotCatalogEvidence="Not checked";
             if(openBotOperation!=null)openBotOperation.Cancel();
@@ -2307,6 +2316,71 @@ namespace VaumisDevLauncher
             openBotRunning=running;
             if(!running&&openBotEvidence.StartsWith("OpenBot launch requested.",StringComparison.Ordinal))ResetOpenBot();
             RenderWorkspaceState();
+        }
+
+        private async void MaintainOpenBotReadiness()
+        {
+            if(offlineMode||closing||!openBotSelected||updating||openBotWatchedRoute==null||
+                openBotOperation!=null||openBotHeartbeat!=null||
+                Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0||
+                openBotPresenceClock.ElapsedMilliseconds<nextOpenBotHeartbeat)return;
+
+            RouteProfile expected=openBotWatchedRoute;
+            string selectedMode=OpenBotSelectedMode(),manual=openBotProxy.Text;
+            long generation;
+            bool renewing=openBotGuard.TryCaptureFresh(out generation);
+            if(!renewing)generation=openBotGuard.Begin();
+            var operation=new CancellationTokenSource();
+            openBotHeartbeat=operation;
+            bool healthy=false,routeChanged=false;
+            try
+            {
+                HttpsProbe result=await Task.Run(()=>OpenBotDesktop.RefreshServiceNetwork(selectedMode,manual,expected,operation.Token));
+                operation.Token.ThrowIfCancellationRequested();
+                if(closing||IsDisposed||updating||!openBotSelected||openBotOperation!=null||
+                    !ReferenceEquals(expected,openBotWatchedRoute)||
+                    Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
+                routeChanged=result==null;
+                if(OpenBotDesktop.ServiceReady(result))
+                {
+                    healthy=renewing?openBotGuard.TryRenew(generation):openBotGuard.TryComplete(generation);
+                    if(healthy)
+                    {
+                        openBotRoute=expected;openBotNetworkVerifiedAt=openBotPresenceClock.ElapsedMilliseconds;
+                        SetOpenBotOutcome(false,"success",openBotRunning?"OpenBot is running. • Network checks passed • Model access not tested":
+                            "Installed • "+selectedMode+" route • Network checks passed • Model access not tested");
+                    }
+                }
+            }
+            catch(OperationCanceledException){}
+            catch(Exception){}
+            finally
+            {
+                bool relevant=!operation.IsCancellationRequested&&!closing&&!IsDisposed&&!updating&&openBotSelected&&
+                    openBotOperation==null&&ReferenceEquals(expected,openBotWatchedRoute);
+                if(relevant&&routeChanged)
+                {
+                    openBotWatchedRoute=null;openBotGuard.TryRevoke(generation);
+                    openBotRoute=null;openBotNetworkVerifiedAt=-1;
+                    SetOpenBotOutcome(false,"warning","Connection not verified");
+                }
+                else if(relevant&&!healthy)
+                {
+                    openBotHeartbeatFailures++;
+                    // One transient timeout may not clear an unexpired receipt; it never extends it.
+                    if(!renewing||openBotHeartbeatFailures>=2||!openBotGuard.IsFresh())
+                    {
+                        openBotGuard.TryRevoke(generation);
+                        openBotRoute=null;openBotNetworkVerifiedAt=-1;
+                        SetOpenBotOutcome(false,"warning","Connection not verified");
+                    }
+                }
+                else if(relevant)openBotHeartbeatFailures=0;
+                nextOpenBotHeartbeat=openBotPresenceClock.ElapsedMilliseconds+
+                    (healthy?OpenBotHeartbeatIntervalMilliseconds:RouteSessionGuard.RecoveryDelayMilliseconds(openBotHeartbeatFailures));
+                openBotHeartbeat=null;operation.Dispose();
+                if(relevant&&!IsDisposed)RenderWorkspaceState();
+            }
         }
 
         private string OpenBotVisibleEvidence()
@@ -2394,6 +2468,8 @@ namespace VaumisDevLauncher
             }
             if(offlineMode||closing||updating||!openBotSelected||!ValidRouteInput(OpenBotSelectedMode(),openBotProxy.Text)||
                 Interlocked.CompareExchange(ref networkNotificationPending,0,0)!=0)return;
+            if(!catalog&&openBotHeartbeat!=null)openBotHeartbeat.Cancel();
+            if(!catalog&&!launchApp)openBotWatchedRoute=null;
             RouteProfile previousRoute=openBotGuard.IsFresh()&&OpenBotNetworkReceiptFresh(openBotNetworkVerifiedAt,openBotPresenceClock.ElapsedMilliseconds)?openBotRoute:null;
             RouteProfile expected=launchApp?previousRoute:null;
             long priorNetworkReceipt=previousRoute!=null?openBotNetworkVerifiedAt:-1;
@@ -2438,6 +2514,9 @@ namespace VaumisDevLauncher
                         if(started)
                         {
                             openBotRoute=check.Route;nextOpenBotPresence=0;
+                            openBotWatchedRoute=check.Route;openBotHeartbeatFailures=0;
+                            nextOpenBotHeartbeat=expected==null?openBotPresenceClock.ElapsedMilliseconds:
+                                openBotPresenceClock.ElapsedMilliseconds+OpenBotHeartbeatIntervalMilliseconds;
                             if(expected!=null&&expected.SameRoute(check.Route)&&OpenBotNetworkReceiptFresh(priorNetworkReceipt,openBotPresenceClock.ElapsedMilliseconds))
                                 openBotNetworkVerifiedAt=priorNetworkReceipt;
                         }
@@ -2446,6 +2525,11 @@ namespace VaumisDevLauncher
                     else
                     {
                         openBotRoute=check.Route;openBotNetworkVerifiedAt=check.Network==null?-1:openBotPresenceClock.ElapsedMilliseconds;
+                        if(OpenBotDesktop.ServiceReady(check.Network))
+                        {
+                            openBotWatchedRoute=check.Route;openBotHeartbeatFailures=0;
+                            nextOpenBotHeartbeat=openBotNetworkVerifiedAt+OpenBotHeartbeatIntervalMilliseconds;
+                        }
                         SetOpenBotOutcome(false,"success","Installed • "+selectedMode+" route • Network checks passed • Model access not tested");
                     }
                 }

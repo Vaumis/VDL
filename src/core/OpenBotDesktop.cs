@@ -117,14 +117,38 @@ namespace VaumisDevLauncher
             string path = SelectExecutable(pathOverride);
             var psi = new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path) };
             foreach (string name in new[] { "ELECTRON_RUN_AS_NODE", "NODE_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED",
-                "SSLKEYLOGFILE", "ELECTRON_NO_ASAR", "ELECTRON_ENABLE_LOGGING" })
+                "SSLKEYLOGFILE", "ELECTRON_NO_ASAR", "ELECTRON_ENABLE_LOGGING", "NODE_USE_ENV_PROXY" })
                 psi.EnvironmentVariables.Remove(name);
             route.Apply(psi);
+            // OpenBot uses Node fetch for Custom model discovery. Only opt this
+            // child into its selected proxy; local RPC stays on the route bypass list.
+            if (!route.IsDirect) psi.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "1";
             return psi;
         }
 
         internal static bool CatalogReady(HttpsProbe result)
         { return result != null && result.ExitCode == 0 && result.Status == 200; }
+
+        internal static bool ServiceReady(HttpsProbe result)
+        {return result!=null&&result.ExitCode==0&&result.Status>=200&&result.Status<400;}
+
+        // Background checks prove only reachability, not a running process or model access.
+        // Use the same route, never launch, sign in, or silently select another proxy.
+        internal static HttpsProbe RefreshServiceNetwork(string mode,string manual,RouteProfile expected,CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var endpoints=new[]{new Uri("https://openbot.run/"),new Uri(Catalog)};
+            RouteProfile route;
+            try{route=RouteProfile.Select(mode,manual,endpoints);}
+            catch(InvalidOperationException){return null;}
+            if(expected==null||!expected.SameRoute(route))return null;
+            if(!route.CheckLocalListener(1500,token))throw new IOException("Selected local proxy is unavailable.");
+            var result=route.Probe(endpoints[0],token);
+            token.ThrowIfCancellationRequested();
+            try{if(!expected.SameRoute(RouteProfile.Select(mode,manual,endpoints)))return null;}
+            catch(InvalidOperationException){return null;}
+            return result;
+        }
 
         internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false)
         {
@@ -153,7 +177,7 @@ namespace VaumisDevLauncher
                 if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.");
                 HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : verifyService?route.Probe(endpoints[0],token):null;
                 token.ThrowIfCancellationRequested();
-                if ((catalog && !CatalogReady(probe)) || (verifyService && !catalog && (probe==null||probe.ExitCode!=0||probe.Status<200||probe.Status>=400)))
+                if ((catalog && !CatalogReady(probe)) || (verifyService && !catalog && !ServiceReady(probe)))
                     return new OpenBotDesktop(null, null, probe, null);
                 if (!route.SameRoute(RouteProfile.Select(mode, manual, endpoints))) return new OpenBotDesktop(Changed);
                 var result = new OpenBotDesktop(file, route, probe,path);
