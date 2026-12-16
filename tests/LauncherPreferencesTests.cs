@@ -21,8 +21,6 @@ internal static class LauncherPreferencesTests
             p.Save(path);
             var q=LauncherPreferences.Load(path);
             Check(q.Tool==p.Tool && q.Mode==p.Mode && q.Proxy==p.Proxy && q.Project==p.Project && q.Theme==p.Theme,"round trip");
-            new LauncherPreferences("OpenBot","System","","","Light","fa").Save(path);
-            Check(LauncherPreferences.Load(path).Tool=="OpenBot","OpenBot selection persists independently");
             var next=new LauncherPreferences("Claude Code","Direct","ignored",@"C:\Work","Light");
             next.Save(path);
             q=LauncherPreferences.Load(path);

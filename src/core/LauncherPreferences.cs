@@ -14,7 +14,7 @@ namespace VaumisDevLauncher
         {
             if(!UiLanguage.Supported(language))throw new ArgumentException("Invalid language.");
             Language=language;AutoUpdates=autoUpdates;
-            if (tool != "Codex CLI" && tool != "Claude Code" && tool != "OpenBot") throw new ArgumentException("Invalid tool.");
+            if (tool != "Codex CLI" && tool != "Claude Code") throw new ArgumentException("Invalid tool.");
             if (mode != "System" && mode != "Manual" && mode != "Direct") throw new ArgumentException("Invalid route mode.");
             if (theme != "Dark" && theme != "Light") throw new ArgumentException("Invalid theme.");
             if (project == null || project.Length > 2048 || project.IndexOfAny(new[] {'\0','\r','\n'}) >= 0)
@@ -87,12 +87,26 @@ namespace VaumisDevLauncher
             if(Proxy.Length>512)throw new ArgumentException("Proxy address too long.");
         }
         internal static string DefaultPath(){return Path.Combine(Path.GetDirectoryName(LauncherPreferences.DefaultPath()),"openbot-route.v1");}
-        internal void Save(string path){new LauncherPreferences("OpenBot",Mode,Proxy,ExecutableOverride,"Light","en",false).Save(path);}
+        internal void Save(string path){new LauncherPreferences("Codex CLI",Mode,Proxy,ExecutableOverride,"Light","en",false).Save(path);}
         internal static OpenBotRoutePreferences Load(string path)
         {
-            var p=LauncherPreferences.Load(path);
-            if(p==null)return null;
-            if(p.Tool!="OpenBot"||p.AutoUpdates)throw new FormatException("Invalid OpenBot route preferences.");
+            if(!File.Exists(path))return null;
+            string text;
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
+            {
+                var bytes=new byte[8193];
+                int n=0,k;
+                while(n<bytes.Length&&(k=file.Read(bytes,n,bytes.Length-n))>0)n+=k;
+                if(n>8192)throw new FormatException("Invalid OpenBot route preferences size.");
+                text=new UTF8Encoding(false,true).GetString(bytes,0,n);
+            }
+            // Only the separate profile can translate the historical OpenBot sentinel.
+            const string legacy="VAUMIS-PREFERENCES-2\nT3BlbkJvdA==\n";
+            const string compatible="VAUMIS-PREFERENCES-2\nQ29kZXggQ0xJ\n";
+            if(text.StartsWith(legacy,StringComparison.Ordinal))text=compatible+text.Substring(legacy.Length);
+            if(!text.StartsWith(compatible,StringComparison.Ordinal))throw new FormatException("Invalid OpenBot route preferences.");
+            var p=LauncherPreferences.Parse(text);
+            if(p.AutoUpdates||p.Theme!="Light"||p.Language!="en")throw new FormatException("Invalid OpenBot route preferences.");
             return new OpenBotRoutePreferences(p.Mode,p.Proxy,p.Project);
         }
     }

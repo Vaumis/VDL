@@ -126,7 +126,7 @@ namespace VaumisDevLauncher
         internal static bool CatalogReady(HttpsProbe result)
         { return result != null && result.ExitCode == 0 && result.Status == 200; }
 
-        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false)
+        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false)
         {
             token.ThrowIfCancellationRequested();
             string path = SelectExecutable(pathOverride);
@@ -151,9 +151,9 @@ namespace VaumisDevLauncher
                 }
                 if (expected != null && !expected.SameRoute(route)) return new OpenBotDesktop(Changed);
                 if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.");
-                HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : null;
+                HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : verifyService?route.Probe(endpoints[0],token):null;
                 token.ThrowIfCancellationRequested();
-                if (catalog && !CatalogReady(probe))
+                if ((catalog && !CatalogReady(probe)) || (verifyService && !catalog && (probe==null||probe.ExitCode!=0||probe.Status<200||probe.Status>=400)))
                     return new OpenBotDesktop(null, null, probe, null);
                 if (!route.SameRoute(RouteProfile.Select(mode, manual, endpoints))) return new OpenBotDesktop(Changed);
                 var result = new OpenBotDesktop(file, route, probe,path);

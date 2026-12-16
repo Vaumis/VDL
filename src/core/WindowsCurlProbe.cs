@@ -28,7 +28,7 @@ namespace VaumisDevLauncher
                 endpoint.AbsolutePath!="/" || endpoint.UserInfo!="" || endpoint.Query!="" || endpoint.Fragment!="") return false;
             switch(endpoint.Host)
             {
-                case "chatgpt.com": case "auth.openai.com": case "api.anthropic.com": case "claude.ai": return true;
+                case "chatgpt.com": case "auth.openai.com": case "api.anthropic.com": case "claude.ai": case "openbot.run": return true;
                 default: return false;
             }
         }
