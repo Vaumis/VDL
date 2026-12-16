@@ -2292,7 +2292,7 @@ namespace VaumisDevLauncher
             SetStatusButton(openBotCatalog,tone,busy?"Cancel":"Check OpenRouter HTTPS","OpenBot");
             openBotCheck.AccessibleDescription=L(caption);
             RenderOpenBotInventory();
-            SetToolState(openBotState,openBotRunning?"success":tone,openBotRunning?"OpenBot is running.":openBotVisibleEvidence());
+            SetToolState(openBotState,openBotRunning?"success":tone,openBotRunning?"OpenBot is running.":OpenBotVisibleEvidence());
             SetToolState(openBotDetails,tone,OpenBotVisibleEvidence());
             if(openBotSelected)connectionTone=tone;
         }
