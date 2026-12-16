@@ -3452,7 +3452,7 @@ namespace VaumisDevLauncher
                     q.active=null;q.runningCliCheck=null;
                 }
                 TraceTest("Shown-window action test");
-                return UserActionSmokeTest()&&ManagedPreviewSmokeTest();
+                return UserActionSmokeTest()&&ManagedNetworkRecoveryFixture()&&ManagedPreviewSmokeTest();
             }
         }
         private static bool RecoveryFixtureTest()
@@ -3566,6 +3566,47 @@ namespace VaumisDevLauncher
             return grid.ColumnCount==4&&row>=0&&grid.GetRow(open)==row&&grid.GetRow(stop)==row&&grid.GetRow(evidence)==row+1&&
                 grid.GetColumn(check)==1&&grid.GetColumn(open)==2&&grid.GetColumn(stop)==3&&grid.GetColumnSpan(evidence)==4&&
                 (!grid.Visible||check.Top==open.Top&&open.Top==stop.Top&&check.Height==open.Height&&open.Height==stop.Height);
+        }
+        private static bool ManagedNetworkRecoveryFixture()
+        {
+            TraceTest("Managed network notification and explicit invalidation for all five targets");
+            using(var d=new Dashboard(true,null,null,null,null,true))
+            {
+                RouteProfile route=new RouteProfile(null);
+                foreach(ClientCheck state in new[]{d.codexState,d.claudeState})
+                {
+                    state.Route=route;state.Exe="synthetic.exe";state.Folder=Path.GetTempPath();
+                    state.Auth=true;state.Doctor=state==d.codexState;
+                    if(!state.Guard.TryComplete(state.Guard.Begin()))return false;
+                }
+                d.ScheduleCodexRefresh();d.ScheduleClaudeRefresh();
+                d.desktopRegistration="OpenAI.Codex_2p2nqsd0c76g0!App";
+                d.RecordDesktopNetworkSuccess(route);
+                if(!d.desktopGuard.TryComplete(d.desktopGuard.Begin()))return false;
+                const string claudeId="Claude_pzs8sxrjxfjjc!Claude";
+                d.claudeDesktopVerifiedId=claudeId;d.claudeDesktopTone="success";
+                d.WatchClaudeDesktopRoute(claudeId,route);
+                if(!d.claudeDesktopGuard.TryComplete(d.claudeDesktopGuard.Begin()))return false;
+                d.openBotWatchedRoute=route;d.openBotRoute=route;
+                d.openBotNetworkVerifiedAt=d.openBotPresenceClock.ElapsedMilliseconds;
+                if(!d.openBotGuard.TryComplete(d.openBotGuard.Begin()))return false;
+                d.RecheckAfterNetworkChange();
+                TraceTest("Managed network change preserves observation but revokes all authorization");
+                if(!d.codexRecoveryPending||!d.claudeRecoveryPending||!d.desktopRecoveryPending||
+                    d.codexState.Route!=route||d.claudeState.Route!=route||d.desktopVerifiedRoute!=route||
+                    d.claudeDesktopWatchedRoute!=route||d.openBotWatchedRoute!=route||
+                    d.codexState.Guard.IsFresh()||d.claudeState.Guard.IsFresh()||d.desktopGuard.IsFresh()||
+                    d.claudeDesktopGuard.IsFresh()||d.openBotGuard.IsFresh()||
+                    d.CanOpenCli(d.codexState)||d.CanOpenCli(d.claudeState)||d.DesktopCanOpen()||d.CanOpenClaudeDesktop())return false;
+                d.Invalidate("Route changed.");
+                // The separate OpenBot route has its own explicit edit/stop.
+                d.ResetOpenBot();
+                TraceTest("An explicit route edit or monitoring stop removes retained intent");
+                if(d.codexRecoveryPending||d.claudeRecoveryPending||d.desktopRecoveryPending||
+                    d.codexState.Route!=null||d.claudeState.Route!=null||d.desktopVerifiedRoute!=null||
+                    d.claudeDesktopWatchedRoute!=null||d.openBotWatchedRoute!=null)return false;
+                return true;
+            }
         }
         private static bool ManagedPreviewSmokeTest()
         {
@@ -4127,8 +4168,10 @@ namespace VaumisDevLauncher
                 if(!d.codexState.Guard.TryComplete(recoveredCli))return false;
                 d.ScheduleCodexRefresh();
                 d.RecheckAfterNetworkChange();
-                if(!d.desktopRecoveryPending||d.desktopVerifiedRoute!=desktopRoute||d.desktopGuard.IsFresh()||
-                    d.desktopHome.Enabled||!d.codexRecoveryPending||d.codexState.Route!=cliRoute||
+                // The legacy/opted-out window must not rearm managed Codex watchers.
+                TraceTest("Legacy network notification does not restart managed monitoring");
+                if(d.desktopRecoveryPending||d.desktopVerifiedRoute!=null||d.desktopGuard.IsFresh()||
+                    d.desktopHome.Enabled||d.codexRecoveryPending||d.codexState.Route!=null||
                     d.codexState.Guard.IsFresh()||d.codexOpen.Enabled||d.codexState.Session!=cliSession)return false;
                 d.StopCodexRefresh();
                 d.LoseDesktopReadiness("Desktop found; connection not verified.","warning");
