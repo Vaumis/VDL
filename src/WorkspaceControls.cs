@@ -16,6 +16,47 @@ namespace VaumisDevLauncher
             ErrorSurface=Color.FromArgb(250,229,224),Disabled=Color.FromArgb(235,231,222);
     }
     // Preserve native Button semantics and keyboard access; paint only the visual surface.
+    // Keep native checkbox semantics, but paint both states with the launcher palette.
+    internal sealed class WorkspaceCheckBox : CheckBox
+    {
+        internal bool Dark=true;
+        internal WorkspaceCheckBox()
+        {
+            SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint,true);
+        }
+        protected override void OnCheckedChanged(EventArgs e){base.OnCheckedChanged(e);Invalidate();}
+        protected override void OnEnabledChanged(EventArgs e){base.OnEnabledChanged(e);Invalidate();}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            bool rtl=RightToLeft==RightToLeft.Yes, hc=SystemInformation.HighContrast;
+            int size=Math.Max(11,(int)Math.Round(13*g.DpiX/96)),gap=Math.Max(4,(int)Math.Round(5*g.DpiX/96));
+            int edge=2;
+            var glyph=new Rectangle(rtl?Width-size-edge:edge,Math.Max(1,(Height-size)/2),size,size);
+            Color ink=Enabled?ForeColor:hc?SystemColors.GrayText:Dark?Color.FromArgb(167,175,185):Color.FromArgb(91,101,108);
+            Color accent=hc?SystemColors.Highlight:Dark?Color.FromArgb(110,203,201):Color.FromArgb(17,109,117);
+            Color outline=Checked&&Enabled?accent:ink;
+            using(var border=new Pen(outline))
+            {
+                g.DrawRectangle(border,glyph);
+                if(Checked)
+                {
+                    using(var mark=new Pen(outline,Math.Max(1,g.DpiX/64)))
+                    {
+                        g.DrawLines(mark,new[]{new Point(glyph.X+size/5,glyph.Y+size/2),new Point(glyph.X+size*2/5,glyph.Y+size*7/10),new Point(glyph.X+size*4/5,glyph.Y+size/4)});
+                    }
+                }
+            }
+            int skip=size+gap+edge;
+            Rectangle label=new Rectangle(rtl?0:skip,0,Math.Max(1,Width-skip),Height);
+            var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(rtl?TextFormatFlags.RightToLeft|TextFormatFlags.Right:TextFormatFlags.Left);
+            if(!ShowKeyboardCues)flags|=TextFormatFlags.HidePrefix;
+            TextRenderer.DrawText(g,Text,Font,label,ink,flags);
+            if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle,ink,BackColor);
+        }
+    }
+
     internal sealed class WorkspaceButton : Button
     {
         internal bool Dark=true;

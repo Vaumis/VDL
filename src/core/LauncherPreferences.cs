@@ -76,6 +76,27 @@ namespace VaumisDevLauncher
         internal static void Forget(string file) { File.Delete(file); }
     }
 
+    internal sealed class OpenBotRoutePreferences
+    {
+        internal readonly string Mode,Proxy,ExecutableOverride;
+        internal OpenBotRoutePreferences(string mode,string proxy,string path="")
+        {
+            if(mode!="Manual"&&mode!="System")throw new ArgumentException("Invalid OpenBot route mode.");
+            Mode=mode;Proxy=mode=="Manual"?RouteProfile.ParseProxy(proxy).AbsoluteUri:"";
+            ExecutableOverride=String.IsNullOrEmpty(path)?"":OpenBotDesktop.SelectExecutable(path);
+            if(Proxy.Length>512)throw new ArgumentException("Proxy address too long.");
+        }
+        internal static string DefaultPath(){return Path.Combine(Path.GetDirectoryName(LauncherPreferences.DefaultPath()),"openbot-route.v1");}
+        internal void Save(string path){new LauncherPreferences("OpenBot",Mode,Proxy,ExecutableOverride,"Light","en",false).Save(path);}
+        internal static OpenBotRoutePreferences Load(string path)
+        {
+            var p=LauncherPreferences.Load(path);
+            if(p==null)return null;
+            if(p.Tool!="OpenBot"||p.AutoUpdates)throw new FormatException("Invalid OpenBot route preferences.");
+            return new OpenBotRoutePreferences(p.Mode,p.Proxy,p.Project);
+        }
+    }
+
     internal sealed class AppearancePreferences
     {
         internal readonly string Theme,Language;

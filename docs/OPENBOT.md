@@ -1,15 +1,17 @@
 # OpenBot Desktop — development branch
 
-Use the official [Windows installer](https://openbot.run/download) and default per-user installation. Only the standard Programs/OpenBot/OpenBot.exe under LocalApplicationData is considered. VDL checks Windows Authenticode validation and the expected publisher name (not a certificate pin); nonstandard, unsigned and redirected installations are unsupported. This checks the launcher executable, not every application resource.
+Use the official Windows installer. The default is the per-user installation. Settings > Connection > OpenBot > Advanced settings can select another local signed executable. VDL validates Authenticode, publisher name and the OpenBot product metadata. Unsigned and redirected executables are rejected.
 
-**Home → OpenBot → Connect → Open**. No project, account, API key, login test or model request is required. The selection is saved only with Save preferences. The optional public OpenRouter catalog HTTPS check is off on startup and never tests inference or sign-in. Without it a successful check means local installation and route preflight only. OpenBot owns provider configuration and authentication.
+**Home > OpenBot** shows Connect and Open. Open runs a fresh local preflight without requiring Connect first. Connection diagnostics has a separate public OpenRouter catalog probe. No catalog result proves account or model access, and this optional test never gates opening OpenBot.
 
-**Settings → Connection** selects System, Manual HTTP proxy or Direct for subsequent starts. The OpenBot process gets its own environment; loopback stays local. System resolves the Windows policy for openbot.run and, when selected, the OpenRouter catalog. A mixed result is rejected. This is a snapshot, not a PAC implementation for arbitrary agent endpoints. Only clients that honor proxy environment variables use that route. No Windows proxy rewrite or automatic fallback. The Codex and Claude desktop launch paths are unchanged.
+**OpenBot-only proxy** is under Settings > Connection > OpenBot > Advanced settings. Save it independently of Codex and Claude preferences. VDL rejects an unavailable or mixed System route rather than silently going direct, and does not change Windows networking or relaunch other tools.
+
+For on-device acceptance use one authorized model and record a real response after fresh VDL launch, explicit quit/relaunch, and OpenBot's own Restart. Compare with the known PowerShell control. Record the engine, version, route type and failed stage, not credentials or chat data. Keep existing Codex and Claude sessions open and confirm they stay connected and their preferences do not change.
 
 ## Windows acceptance (manual, not yet certified)
 
 - In both themes, Persian RTL and English, switch all three cards at 100%, 125% and 150% DPI. Check Home and Connection, keyboard focus, saved selection and CLI session preservation.
 - Missing executable, untrusted signature or already-running app: no launch. Fully quit OpenBot including the notification area before applying a new route. VDL never stops an existing OpenBot.
-- Check a configured route; change route, suspend, cancel or wait two minutes. Confirm that Open is disabled until a fresh check. Stop the selected local listener between check and launch; verify no fallback and no launch.
-- With the optional HTTPS check enabled confirm a denied response is not reported as connected. On success, Open rechecks the publisher, route and optional public endpoint before starting. Confirm one app opens, local services work, and launching or exiting VDL leaves other clients unaffected.
+- Let prior verification expire and use Open directly. Confirm a new preflight is required, and that moving into or out of the OpenBot views does not interfere with other clients. Stop the chosen local listener before the fresh preflight; expect no launch and no silent fallback.
+- Confirm optional catalog failure is visible in Connection diagnostics but does not gate a later explicit Open. Model readiness must be judged by a real response in OpenBot itself, not by a running process, local preflight or public catalog.
 - Only the user can confirm a live agent response from within OpenBot using their own authorized service. Never attach raw logs, keys, private paths or account information to an issue.

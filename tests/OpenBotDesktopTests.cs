@@ -33,6 +33,34 @@ internal static class OpenBotDesktopTests
             Check(direct.EnvironmentVariables[key] == null, "clean child: " + key);
         Check(app.EnvironmentVariables["HTTPS_PROXY"] == url && Environment.GetEnvironmentVariable("HTTPS_PROXY") == before,
             "isolated launch environments");
+        var opt = new OpenBotRoutePreferences("System",url);
+        Check(opt.Proxy=="" && opt.Mode=="System","system retains no unused proxy");
+        string scratch=Path.Combine(Path.GetTempPath(),"VDL-openbot-test-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            string stable=Path.Combine(scratch,"preferences.v1"), bot=Path.Combine(scratch,"openbot-route.v1");
+            new LauncherPreferences("Claude Code","System","","","Dark").Save(stable);
+            string beforeStable=File.ReadAllText(stable);
+            Check(OpenBotRoutePreferences.Load(bot)==null,"no OpenBot profile");
+            new OpenBotRoutePreferences("Manual",url).Save(bot);
+            Check(OpenBotRoutePreferences.Load(bot).Proxy==url,"dedicated OpenBot settings");
+            opt.Save(bot);
+            Check(OpenBotRoutePreferences.Load(bot).Proxy=="","clear unused OpenBot-only proxy");
+            Check(File.ReadAllText(stable)==beforeStable && LauncherPreferences.Load(stable).Tool=="Claude Code","stable settings untouched");
+            bool rejected=false;
+            try{new OpenBotRoutePreferences("Manual","http://user:pass@127.0.0.1:38765");}catch(ArgumentException){rejected=true;}
+            Check(rejected,"reject proxy credentials");
+        }
+        finally { if(Directory.Exists(scratch)) Directory.Delete(scratch,true); }
+        string renamed=Path.Combine(Path.GetTempPath(),"OpenBot QA","DifferentName.exe");
+        Check(OpenBotDesktop.LaunchInfo(route,renamed).FileName==renamed,"selected local executable may be renamed");
+        Check(OpenBotDesktop.IsOpenBotProduct("OpenBot") && !OpenBotDesktop.IsOpenBotProduct("another signed product"),"check signed product identity, not filesystem name");
+        foreach(string rejectedPath in new[]{@"\\server\share\OpenBot.exe",@"C:OpenBot.exe",@"C:\OpenBot.exe:stream",@"C:\OpenBot.ps1"})
+        {
+            bool rejectedPathChecked=false;
+            try{OpenBotDesktop.SelectExecutable(rejectedPath);}catch(ArgumentException){rejectedPathChecked=true;}
+            Check(rejectedPathChecked,"reject nonlocal or non-executable path");
+        }
         var sig = new ProbeResult { ExitCode = 0, OutputComplete = true, StandardOutput = Signer(OpenBotDesktop.Publisher) };
         Check(OpenBotDesktop.Trusted(sig), "expected signer");
         sig.StandardOutput = Signer(OpenBotDesktop.Publisher + " Impostor");

@@ -15,6 +15,7 @@ namespace VaumisDevLauncher
         internal static bool IsRtl(string code){return code=="fa"||code=="he"||code=="ar";}
         private static readonly Dictionary<string,string[]> International=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot is running.",new[]{"OpenBot est en cours d’exécution.","OpenBot está en ejecución.","OpenBot قيد التشغيل.","OpenBot запущен.","OpenBot 正在运行。","OpenBot 正在執行。","OpenBot は実行中です。","OpenBot이 실행 중입니다.","OpenBot चल रहा है।","O OpenBot está em execução.","OpenBot çalışıyor.","OpenBot চলছে।","OpenBot è in esecuzione."}},
             {"OpenBot launch requested.",new[]{"Démarrage d’OpenBot demandé.","Inicio de OpenBot solicitado.","נשלחה בקשה להפעלת OpenBot.","Запрошен запуск OpenBot.","已请求启动 OpenBot。","已要求啟動 OpenBot。","OpenBot の起動を要求しました。","OpenBot 실행 요청됨.","تم طلب تشغيل OpenBot.","Abertura do OpenBot solicitada.","OpenBot başlatma isteği gönderildi.","OpenBot शुरू करने का अनुरोध भेजा गया।","Avvio di OpenBot richiesto."}},
             {"OpenBot publisher not verified.",new[]{"Éditeur OpenBot non vérifié.","Editor de OpenBot sin verificar.","המפרסם של OpenBot לא אומת.","Издатель OpenBot не подтверждён.","未验证 OpenBot 发布者。","未驗證 OpenBot 發行者。","OpenBot の発行元を確認できません。","OpenBot 게시자 미확인.","لم يتم التحقق من ناشر OpenBot.","Editor do OpenBot não verificado.","OpenBot yayıncısı doğrulanamadı.","OpenBot प्रकाशक सत्यापित नहीं है।","Autore di OpenBot non verificato."}},
             {"OpenBot is running. Quit it before changing its route.",new[]{"Fermez OpenBot avant de changer de route.","Cierra OpenBot antes de cambiar la ruta.","יש לסגור את OpenBot לפני שינוי הנתיב.","Закройте OpenBot перед сменой маршрута.","请先退出 OpenBot 再更改路由。","請先結束 OpenBot 再變更路由。","経路変更前に OpenBot を終了してください。","경로 변경 전 OpenBot을 종료하세요.","أغلق OpenBot قبل تغيير المسار.","Feche o OpenBot antes de mudar a rota.","Rotayı değiştirmeden önce OpenBot’u kapatın.","रूट बदलने से पहले OpenBot बंद करें।","Chiudi OpenBot prima di cambiare percorso."}},
@@ -343,6 +344,7 @@ namespace VaumisDevLauncher
         }
         private static readonly Dictionary<string,string[]> Map=new Dictionary<string,string[]>(StringComparer.Ordinal)
         {
+            {"OpenBot is running.",new[]{"OpenBot در حال اجراست.","OpenBot läuft."}},
             {"OpenBot launch requested.",new[]{"درخواست اجرای OpenBot به ویندوز ارسال شد.","OpenBot-Start angefordert."}},
             {"OpenBot publisher not verified.",new[]{"امضای ناشر OpenBot تأیید نشد.","OpenBot-Herausgeber nicht verifiziert."}},
             {"OpenBot is running. Quit it before changing its route.",new[]{"OpenBot باز است. برای تغییر مسیر، ابتدا کاملاً از آن خارج شوید.","OpenBot läuft. Vor dem Routenwechsel beenden."}},
@@ -654,6 +656,16 @@ namespace VaumisDevLauncher
         internal static string Translate(string code,string text)
         {
             if(code=="en"||!Supported(code)||String.IsNullOrEmpty(text))return text;
+            if(code=="fa")
+            {
+                if(text=="OpenBot-only proxy")return "پراکسی جداگانه برای OpenBot";
+                if(text=="Choose OpenBot executable")return "انتخاب فایل اجرایی OpenBot";
+                if(text=="Use standard OpenBot installation")return "استفاده از نصب استاندارد OpenBot";
+                if(text=="Selected OpenBot executable is not verified.")return "فایل انتخابی OpenBot هنوز اعتبارسنجی نشده.";
+                if(text=="Signed executable is not identified as OpenBot.")return "فایل امضا دارد، اما به‌عنوان OpenBot شناسایی نشد.";
+                if(text=="OpenRouter catalog reachable")return "فهرست عمومی OpenRouter در دسترس است";
+                if(text=="OpenBot system route is unavailable or mixed.")return "مسیر ویندوز برای OpenBot مشخص یا یکسان نیست.";
+            }
             string exact=Lookup(code,text);
             if(exact!=text)return exact;
             foreach(string key in new[]{"Unsigned preview available: {0}","Installed version {0}","Version {0} is available. Signature checked before installation.","Version {0} found. Installation requires trusted publisher enrollment."})

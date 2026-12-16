@@ -20,7 +20,7 @@ A Windows companion for the official **Codex** and **Claude Code** clients. It c
 
 ## OpenBot Desktop (source branch only)
 
-Select the third card in **Home**. VDL checks the standard per-user installation, its Windows signature and the selected child route. For OpenRouter, tick **Check OpenRouter HTTPS** before **Connect** to also require HTTP 200 from the public model catalog (no key or inference). Use **Open** after verification. Close an existing OpenBot yourself first. This is not part of the published 2.4.50 archive. [Scope and Windows acceptance](docs/OPENBOT.md).
+Select **OpenBot** in Home. Use **Connect** to verify the local client and selected route, or **Open** to perform a fresh preflight and open the app. The public OpenRouter catalog probe is separate, under **Connection**; it does not check account or model access or block opening the app. OpenBot-only proxy and executable selection are under **Settings → Connection → OpenBot → Advanced settings**. VDL does not restart an existing OpenBot or change its current route. These updates are not in the published 2.4.50 archive. [Scope and Windows acceptance](docs/OPENBOT.md).
 
 ## What the indicators mean
 
@@ -47,7 +47,7 @@ Claude web chat and Claude Code are separate. A Free chat login does not unlock 
 
 «بررسی شبکه موفق» به معنی دسترسی قطعی به حساب یا مدل نیست. خطای `403` به معنی ردشدن درخواست است و علت آن را مشخص نمی‌کند. ورود رایگان به وب‌سایت Claude هم دسترسی به Claude Code را فعال نمی‌کند. نسخهٔ آزمایشی فعلی امضای ناشر ندارد و نسخهٔ پایدار عمومی نیست.
 
-در این شاخه، در «خانه» کارت سوم **OpenBot** را انتخاب کنید. اگر از OpenRouter استفاده می‌کنید، «بررسی اتصال HTTPS به OpenRouter» را علامت بزنید. «اتصال» را بزنید و بعد از بررسی، «اجرای ابزار» را انتخاب کنید. اگر OpenBot از قبل باز است، ابتدا خودتان کاملاً از آن خارج شوید. این تغییر هنوز در فایل منتشرشدهٔ ۲٫۴٫۵۰ نیست.
+برای OpenBot در «خانه»، گزینه «اتصال» مسیر و نصب محلی را بررسی می‌کند و «اجرای ابزار» خودش بررسی تازه‌ای انجام می‌دهد. آزمون فهرست OpenRouter در بخش «اتصال» جداست و نه دسترسی به مدل را تأیید می‌کند، نه جلوی باز شدن برنامه را می‌گیرد. پراکسی و فایل اجرایی OpenBot در «تنظیمات ← اتصال ← OpenBot ← تنظیمات پیشرفته» قرار دارند. این اصلاحات در فایل منتشرشده ۲٫۴٫۵۰ نیستند.
 
 ## Historical previews
 

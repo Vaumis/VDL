@@ -18,10 +18,11 @@ namespace VaumisDevLauncher
         internal readonly string Failure;
         internal readonly HttpsProbe Network;
         private FileStream pinned;
+        private readonly string verifiedPath;
 
         private OpenBotDesktop(string failure) { Failure = failure; }
-        private OpenBotDesktop(FileStream file, RouteProfile route, HttpsProbe network)
-        { pinned = file; Route = route; Network = network; }
+        private OpenBotDesktop(FileStream file, RouteProfile route, HttpsProbe network,string path)
+        { pinned = file; Route = route; Network = network; verifiedPath=path; }
 
         internal static string Executable
         {
@@ -33,15 +34,46 @@ namespace VaumisDevLauncher
             }
         }
 
+        internal static string SelectExecutable(string path)
+        {
+            if(String.IsNullOrEmpty(path))return Executable;
+            if(path.Length>2048 || path.Length<4 || !Char.IsLetter(path[0]) || path[1]!=':' ||
+                path[2]!='\\' || path.IndexOf(':',2)>=0 || path.IndexOf('\0')>=0)
+                throw new ArgumentException("Select a local OpenBot executable.");
+            string full=Path.GetFullPath(path);
+            if(!String.Equals(Path.GetExtension(full),".exe",StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Select a local OpenBot executable.");
+            return full;
+        }
+        internal static bool IsOpenBotProduct(string name)
+        { return String.Equals(name,"OpenBot",StringComparison.OrdinalIgnoreCase); }
+
         internal static bool Installed()
         {
             try { return File.Exists(Executable); }
             catch (IOException) { return false; }
         }
 
-        private static bool Running()
+        internal static bool TryObserve(string pathOverride,out bool running)
         {
-            Process[] found = Process.GetProcessesByName("OpenBot");
+            running=false;
+            try{running=Running(SelectExecutable(pathOverride));return true;}
+            catch(ArgumentException){return false;}
+            catch(InvalidOperationException){return false;}
+            catch(System.ComponentModel.Win32Exception){return false;}
+            catch(IOException){return false;}
+            catch(UnauthorizedAccessException){return false;}
+        }
+
+        private static bool Running(string path)
+        {
+            string name=Path.GetFileNameWithoutExtension(path);
+            return RunningName("OpenBot")||(!String.Equals(name,"OpenBot",StringComparison.OrdinalIgnoreCase)&&RunningName(name));
+        }
+
+        private static bool RunningName(string name)
+        {
+            Process[] found = Process.GetProcessesByName(name);
             try
             {
                 int session;
@@ -79,10 +111,10 @@ namespace VaumisDevLauncher
             return Trusted(DiagnosticRunner.Run(psi, 20000, token));
         }
 
-        internal static ProcessStartInfo LaunchInfo(RouteProfile route)
+        internal static ProcessStartInfo LaunchInfo(RouteProfile route, string pathOverride=null)
         {
             if (route == null) throw new ArgumentNullException("route");
-            string path = Executable;
+            string path = SelectExecutable(pathOverride);
             var psi = new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path) };
             foreach (string name in new[] { "ELECTRON_RUN_AS_NODE", "NODE_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED",
                 "SSLKEYLOGFILE", "ELECTRON_NO_ASAR", "ELECTRON_ENABLE_LOGGING" })
@@ -94,11 +126,11 @@ namespace VaumisDevLauncher
         internal static bool CatalogReady(HttpsProbe result)
         { return result != null && result.ExitCode == 0 && result.Status == 200; }
 
-        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token)
+        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false)
         {
             token.ThrowIfCancellationRequested();
-            if (Running()) return new OpenBotDesktop(Existing);
-            string path = Executable;
+            string path = SelectExecutable(pathOverride);
+            if (!readOnlyWhileRunning&&Running(path)) return new OpenBotDesktop(Existing);
             if (!File.Exists(path)) return new OpenBotDesktop("Not installed");
             FileStream file = null;
             try
@@ -107,16 +139,24 @@ namespace VaumisDevLauncher
                     if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return new OpenBotDesktop(Untrusted);
                 file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 if (!CheckSignature(path, token)) return new OpenBotDesktop(Untrusted);
-                var endpoints = catalog ? new[] { new Uri("https://openbot.run/"), new Uri(Catalog) } : new[] { new Uri("https://openbot.run/") };
-                var route = RouteProfile.Select(mode, manual, endpoints);
+                if(!IsOpenBotProduct(FileVersionInfo.GetVersionInfo(path).ProductName))return new OpenBotDesktop("Signed executable is not identified as OpenBot.");
+                // The checkbox controls the GET, not which configured routes are resolved.
+                var endpoints = new[] { new Uri("https://openbot.run/"), new Uri(Catalog) };
+                RouteProfile route;
+                try { route = RouteProfile.Select(mode, manual, endpoints); }
+                catch (InvalidOperationException)
+                {
+                    if(mode!="System")throw;
+                    return new OpenBotDesktop("OpenBot system route is unavailable or mixed.");
+                }
                 if (expected != null && !expected.SameRoute(route)) return new OpenBotDesktop(Changed);
                 if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.");
                 HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : null;
                 token.ThrowIfCancellationRequested();
                 if (catalog && !CatalogReady(probe))
-                    return new OpenBotDesktop(null, null, probe);
+                    return new OpenBotDesktop(null, null, probe, null);
                 if (!route.SameRoute(RouteProfile.Select(mode, manual, endpoints))) return new OpenBotDesktop(Changed);
-                var result = new OpenBotDesktop(file, route, probe);
+                var result = new OpenBotDesktop(file, route, probe,path);
                 file = null;
                 return result;
             }
@@ -133,9 +173,9 @@ namespace VaumisDevLauncher
                 catch (AbandonedMutexException) { }
                 try
                 {
-                    if (Running()) return false;
+                    if (Running(verifiedPath)) return false;
                     token.ThrowIfCancellationRequested();
-                    using (var child = Process.Start(LaunchInfo(Route)))
+                    using (var child = Process.Start(LaunchInfo(Route,verifiedPath)))
                         if (child == null) throw new InvalidOperationException();
                     return true;
                 }
