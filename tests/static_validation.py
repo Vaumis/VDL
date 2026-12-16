@@ -57,12 +57,12 @@ print("PASS: frameless blue-charcoal four-color icon raster regression")
 
 # Release regression: Windows PowerShell 5.1 can decode BOM-less generated scripts
 # using a legacy code page. The publishing step must use pwsh and preserve Persian.
-publish = windows_ci.split("  publish-2-4-50-preview:", 1)[1]
+publish = windows_ci.split("  publish-2-4-51-preview:", 1)[1]
 assert "shell: pwsh" in publish and "shell: powershell" not in publish
 assert "\u0646\u0633\u062e\u0647 \u0622\u0632\u0645\u0627\u06cc\u0634\u06cc" in publish
 assert not any(c in publish for c in ("\u00d8", "\u00d9", "\u00db", "\ufffd"))
 assert "github.repository_id == '1482155174'" in publish
-assert "github.ref == 'refs/heads/release/2.4.50-preview'" in publish and "github.event_name == 'push'" in publish
+assert "github.ref == 'refs/heads/release/2.4.51-preview'" in publish and "github.event_name == 'push'" in publish
 assert "needs: validate" in publish and "contents: write" in publish
 assert "--draft --prerelease --latest=false" in publish
 assert publish.index("gh release download") < publish.index("gh release edit")

@@ -3,7 +3,7 @@ on:
   push:
     branches:
       - main
-      - release/2.4.50-preview
+      - release/2.4.51-preview
     paths:
       - 'src/**'
       - 'assets/**'
@@ -159,17 +159,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish-2-4-50-preview:
+  publish-2-4-51-preview:
     # One owner-authorized preview only. Never publish from pull_request,
     # main, other branches or manual dispatch. No write token in build job.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.50-preview' && github.repository_id == '1482155174'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/2.4.51-preview' && github.repository_id == '1482155174'
     needs: validate
     runs-on: windows-latest
     timeout-minutes: 5
     permissions:
       contents: write
     concurrency:
-      group: publish-2-4-50-preview
+      group: publish-2-4-51-preview
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -183,14 +183,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v2.4.50-preview'
+          $tag = 'v2.4.51-preview'
           $expected = @('BUILD-MANIFEST.json','Device-Readiness.ps1','Install-Preview.ps1','SHA256SUMS.txt','VAUMIS-Dev-Launcher.exe')
           $actual = @(Get-ChildItem -LiteralPath verified-build -Force | Select-Object -ExpandProperty Name)
           if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) { throw 'Unexpected release inventory' }
           $manifest = Get-Content -LiteralPath verified-build/BUILD-MANIFEST.json -Raw | ConvertFrom-Json
           $exe = Get-Item -LiteralPath verified-build/VAUMIS-Dev-Launcher.exe
           $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($manifest.version -ne '2.4.50' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.50.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
+          if ($manifest.version -ne '2.4.51' -or $manifest.source_commit -ne $env:GITHUB_SHA -or $manifest.sha256 -ne $hash -or $manifest.signed -ne $false -or $exe.VersionInfo.FileVersion -ne '2.4.51.0' -or $exe.VersionInfo.FileDescription -ne 'VDL') { throw 'Release provenance mismatch' }
           if ((Get-Content -LiteralPath verified-build/SHA256SUMS.txt -Raw).Trim() -ne "$hash  VAUMIS-Dev-Launcher.exe") { throw 'Checksum inventory mismatch' }
           # Do not replace an existing tag or release, including a draft.
           $existing = gh api "repos/$env:GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref'
@@ -199,25 +199,26 @@ jobs:
           $releases = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[].tag_name'
           if ($LASTEXITCODE -ne 0) { throw 'Could not verify release availability' }
           if ($releases -contains $tag) { throw 'Release already exists; refusing overwrite' }
-          $zip = 'VDL-2.4.50.zip'
+          $zip = 'VDL-2.4.51.zip'
           Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath verified-build | Select-Object -ExpandProperty FullName) -DestinationPath $zip
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$zipHash  $zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
           $notes = @"
           ## Development preview / نسخه آزمایشی
-          - Manual unsigned-preview updates now use the public versioned release page rather than expiring Actions artifacts.
-          - Release and evidence links use the renamed VDL repository without following redirects.
-          - The existing official Claude CLI setup action is visible when sign-in is unconfirmed; opening the client remains gated.
-          - Publication stages and verifies both assets before making the preview public.
+          - Adds an isolated OpenBot Desktop card with short, cancellable checks and fresh checks when opening.
+          - Keeps OpenRouter catalog diagnostics optional and outside the launch gate; no request tests a model.
+          - Moves OpenBot-only routing and executable selection into advanced settings and adds a matching scroll rail.
+          - VDL does not restart an existing OpenBot or claim model uptime from installation and network checks.
           - Exact source: $env:GITHUB_SHA
           - Windows validation run: $env:GITHUB_RUN_ID
           - ZIP SHA-256: $zipHash
           - EXE SHA-256: $hash
 
           ## فارسی
-          اعلان نسخه آزمایشی اکنون به صفحه انتشار عمومی همان نسخه پیوند دارد. نشانی مخزن VDL اصلاح شده است. راهنمای رسمی ورود کلاد در صورت تأیید نشدن ورود در دسترس است.
-          برای دریافت، فایل ZIP را از بخش Assets دانلود کنید. هش فایل ZIP و فایل اجرایی متفاوت است و تطابق هش جایگزین امضای ناشر نیست.
-          آزمون‌های خودکار آفلاین ویندوز انجام شده‌اند؛ اتصال واقعی ابزارها، پذیرش روی دستگاه کاربر و امضای ناشر هنوز تأیید نشده‌اند.
+          روی کارت OpenBot فقط بررسی اتصال و اجرای ابزار قرار دارد. آزمون اختیاری OpenRouter در بخش اتصال و پراکسی جداگانه در تنظیمات پیشرفته است.
+          بررسی گیرکرده مهلت و لغو دارد و باز کردن برنامه به نتیجه قدیمی یا آزمون فهرست OpenRouter وابسته نیست.
+          برای دریافت، فایل ZIP را از بخش Assets دانلود کنید. تطابق هش جایگزین امضای ناشر نیست.
+          اتصال زنده همین نسخه و پایداری ۲۴ ساعته هنوز تأیید نشده‌اند.
           Unsigned preview, not stable. Live provider and real-device acceptance remain outstanding. Do not bypass Windows security warnings.
           "@
           # The publish step uses PowerShell 7 (UTF-8 script decoding), not Windows PowerShell 5.1.
@@ -231,7 +232,7 @@ jobs:
 
           # Do not expose a partial upload. An interrupted attempt leaves a draft for review.
           $checksumHash = (Get-FileHash -LiteralPath "$zip.sha256" -Algorithm SHA256).Hash.ToLowerInvariant()
-          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --draft --prerelease --latest=false --title 'VDL 2.4.50 Preview' --notes-file $notesPath
+          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --draft --prerelease --latest=false --title 'VDL 2.4.51 Preview' --notes-file $notesPath
           if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed' }
           function Read-Release {
             $json = gh release view $tag --json tagName,isPrerelease,isDraft,body,assets,targetCommitish
