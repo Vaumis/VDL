@@ -15,8 +15,18 @@ internal static class OpenBotDesktopTests
     private static string Signer(string value)
     { return Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(value)); }
 
+    private sealed class ProbeProgress : IProgress<OpenBotCheckStep>
+    {
+        internal readonly System.Collections.Generic.List<OpenBotCheckStep> Stages=new System.Collections.Generic.List<OpenBotCheckStep>();
+        public void Report(OpenBotCheckStep step){Stages.Add(step);}
+    }
     private static int Main()
     {
+        var missingProgress=new ProbeProgress();
+        string missing=Path.Combine(Path.GetTempPath(),"vaumis-missing-"+Guid.NewGuid().ToString("N"),"OpenBot.exe");
+        using(var missingCheck=OpenBotDesktop.Check("Direct","",false,null,CancellationToken.None,missing,true,false,missingProgress))
+            Check(missingCheck.Route==null&&missingProgress.Stages.Count==1&&missingProgress.Stages[0]==OpenBotCheckStep.FindInstallation,
+                "missing executable never reports network stages or completion");
         string before = Environment.GetEnvironmentVariable("HTTPS_PROXY");
         string url = "http://127.0.0.1:38765/";
         var route = RouteProfile.Select("Manual", url, null);

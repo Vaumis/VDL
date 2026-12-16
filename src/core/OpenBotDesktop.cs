@@ -7,6 +7,7 @@ using System.Threading;
 namespace VaumisDevLauncher
 {
     // Only a local, signed desktop installation. No PATH search, shell, project or model credentials.
+    internal enum OpenBotCheckStep { FindInstallation, VerifyPublisher, SelectRoute, CheckProxy, ProbeNetwork, ConfirmRoute, Complete }
     internal sealed class OpenBotDesktop : IDisposable
     {
         internal const string Publisher = "SYNTHETIFY LABS SP\u00d3\u0141KA Z OGRANICZON\u0104 ODPOWIEDZIALNO\u015aCI\u0104";
@@ -150,9 +151,10 @@ namespace VaumisDevLauncher
             return result;
         }
 
-        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false)
+        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false,IProgress<OpenBotCheckStep> progress=null)
         {
             token.ThrowIfCancellationRequested();
+            if(progress!=null)progress.Report(OpenBotCheckStep.FindInstallation);
             string path = SelectExecutable(pathOverride);
             if (!readOnlyWhileRunning&&Running(path)) return new OpenBotDesktop(Existing);
             if (!File.Exists(path)) return new OpenBotDesktop("Not installed");
@@ -161,9 +163,11 @@ namespace VaumisDevLauncher
             {
                 for (string current = path; current != null; current = Path.GetDirectoryName(current))
                     if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return new OpenBotDesktop(Untrusted);
+                if(progress!=null)progress.Report(OpenBotCheckStep.VerifyPublisher);
                 file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 if (!CheckSignature(path, token)) return new OpenBotDesktop(Untrusted);
                 if(!IsOpenBotProduct(FileVersionInfo.GetVersionInfo(path).ProductName))return new OpenBotDesktop("Signed executable is not identified as OpenBot.");
+                if(progress!=null)progress.Report(OpenBotCheckStep.SelectRoute);
                 // The checkbox controls the GET, not which configured routes are resolved.
                 var endpoints = new[] { new Uri("https://openbot.run/"), new Uri(Catalog) };
                 RouteProfile route;
@@ -174,11 +178,14 @@ namespace VaumisDevLauncher
                     return new OpenBotDesktop("OpenBot system route is unavailable or mixed.");
                 }
                 if (expected != null && !expected.SameRoute(route)) return new OpenBotDesktop(Changed);
+                if(progress!=null)progress.Report(OpenBotCheckStep.CheckProxy);
                 if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.");
+                if((catalog||verifyService)&&progress!=null)progress.Report(OpenBotCheckStep.ProbeNetwork);
                 HttpsProbe probe = catalog ? route.Probe(endpoints[1], token) : verifyService?route.Probe(endpoints[0],token):null;
                 token.ThrowIfCancellationRequested();
                 if ((catalog && !CatalogReady(probe)) || (verifyService && !catalog && !ServiceReady(probe)))
                     return new OpenBotDesktop(null, null, probe, null);
+                if(progress!=null)progress.Report(OpenBotCheckStep.ConfirmRoute);
                 if (!route.SameRoute(RouteProfile.Select(mode, manual, endpoints))) return new OpenBotDesktop(Changed);
                 var result = new OpenBotDesktop(file, route, probe,path);
                 file = null;
