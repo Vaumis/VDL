@@ -3900,7 +3900,9 @@ namespace VaumisDevLauncher
                 foreach(string checkLanguage in new[]{"en","fa"})
                 {
                     d.SetLanguage(checkLanguage);d.RenderWorkspaceState();
-                    if(d.openBotCheck.Text!=d.L("Check connection")||d.openBotState.Text!=d.L("OpenBot is running.")||d.openBotState.Tag.ToString()!="success-text"||
+                    // Process presence is useful evidence, but it must not render as verified network status.
+                    if(d.openBotCheck.Text!=d.L("Check connection")||d.openBotState.Text!=d.L("OpenBot is running.")||
+                        !Equals(d.openBotState.Tag,"muted")||d.openBotCheck.StatusTone!="neutral"||
                         d.openBotRoute!=null||!d.OpenBotVisibleEvidence().Contains("Model access not tested"))return false;
                 }
                 d.SetLanguage("en");
@@ -3908,13 +3910,15 @@ namespace VaumisDevLauncher
                 d.openBotNetworkVerifiedAt=d.openBotPresenceClock.ElapsedMilliseconds;
                 if(!d.openBotGuard.TryComplete(d.openBotGuard.Begin()))return false;
                 d.openBotTone="success";d.RenderWorkspaceState();
-                if(d.openBotCheck.StatusTone!="success"||d.openBotCheck.Text!=d.L("Network connected")||d.openBotCatalog.StatusTone!="neutral"||
+                if(d.openBotCheck.StatusTone!="success"||d.openBotCheck.Text!=d.L("Network connected")||
+                    !Equals(d.openBotState.Tag,"success-text")||d.openBotCatalog.StatusTone!="neutral"||
                     d.openBotCatalog.Text!="OpenRouter"||d.openBotProgressBar.Visible)return false;
                 d.ResetOpenBot();
                 d.SetOpenBotOutcome(true,"success","OpenRouter catalog reachable");
                 if(!d.openBotCatalogGuard.TryComplete(d.openBotCatalogGuard.Begin()))return false;
                 d.RenderWorkspaceState();
-                if(d.openBotCheck.StatusTone=="success"||d.openBotState.Text!=d.L("OpenBot is running.")||d.openBotCatalog.StatusTone!="success")return false;
+                if(d.openBotCheck.StatusTone=="success"||d.openBotState.Text!=d.L("OpenBot is running.")||
+                    !Equals(d.openBotState.Tag,"muted")||d.openBotCatalog.StatusTone!="success")return false;
                 d.ResetOpenBot();
                 d.openBotRunning=false;
                 d.ShowPage("Connection");
