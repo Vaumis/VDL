@@ -23,7 +23,7 @@ namespace VaumisDevLauncher
         private Control proxyRouteRow;
         private readonly WorkspaceButton chooseCodex=new WorkspaceButton{Text="Codex",Provider="OpenAI",Glyph="Clients"},chooseClaude=new WorkspaceButton{Text="Claude Code CLI",Provider="Anthropic",Glyph="Claude"};
         private readonly WorkspaceButton chooseOpenBot=new WorkspaceButton{Text="OpenBot",Provider="Synthetify Labs",Glyph="OpenBot"};
-        private readonly WorkspaceButton openBotCheck=new WorkspaceButton{Text="Connect",Glyph="Plug"},openBotOpen=new WorkspaceButton{Text="Open selected client",Glyph="Launch",Enabled=false};
+        private readonly WorkspaceButton openBotCheck=new WorkspaceButton{Text="Check connection",Glyph="Plug"},openBotOpen=new WorkspaceButton{Text="Open selected client",Glyph="Launch",Enabled=false};
         private readonly WorkspaceButton openBotCatalog=new WorkspaceButton{Text="Check OpenRouter HTTPS",Glyph="Plug"};
         private readonly CheckBox openBotManual=new WorkspaceCheckBox{Text="OpenBot-only proxy",AutoSize=true};
         private readonly TextBox openBotProxy=new TextBox{Dock=DockStyle.Top,MaxLength=512,AccessibleName="OpenBot HTTP proxy URI"};
@@ -36,7 +36,7 @@ namespace VaumisDevLauncher
         private CancellationTokenSource openBotOperation;
         private RouteProfile openBotRoute;
         private string openBotEvidence="Not checked",openBotTone="neutral";
-        private bool openBotSelected,openBotRunning,openBotCatalogVerified;
+        private bool openBotSelected,openBotRunning;
         private long nextOpenBotPresence;
         private readonly Stopwatch openBotPresenceClock=Stopwatch.StartNew();
         private readonly WorkspaceButton cancelDetails=new WorkspaceButton{Text="Cancel"};
@@ -2235,7 +2235,7 @@ namespace VaumisDevLauncher
         {
             openBotGuard.Invalidate();
             if(openBotOperation!=null)openBotOperation.Cancel();
-            openBotRoute=null;openBotCatalogVerified=false;openBotTone="neutral";openBotEvidence="Not checked";
+            openBotRoute=null;openBotTone="neutral";openBotEvidence="Not checked";
         }
 
         private void ObserveOpenBotProcess()
@@ -2267,7 +2267,6 @@ namespace VaumisDevLauncher
         private void RenderOpenBot()
         {
             bool busy=openBotOperation!=null;
-            bool ready=openBotRoute!=null&&openBotGuard.IsFresh();
             bool available=!closing&&!offlineMode&&!updating&&ValidRouteInput(OpenBotSelectedMode(),openBotProxy.Text)
                 &&Interlocked.CompareExchange(ref networkNotificationPending,0,0)==0;
             chooseOpenBot.SelectedClient=openBotSelected;
@@ -2287,13 +2286,14 @@ namespace VaumisDevLauncher
             openBotOpen.Enabled=!busy&&available;
             openBotOpen.AccessibleName="OpenBot — "+L("Open selected client");
             string tone=busy?"busy":openBotTone;
-            string caption=busy?"Cancel":ready?(openBotCatalogVerified?"OpenRouter catalog reachable":"Readiness checks passed"):"Connect";
-            SetStatusButton(openBotCheck,tone,caption,"OpenBot");
+            // An action is not an indicator. A stale/failed preflight must not imply the running app disconnected.
+            string caption=busy?"Cancel":"Check connection";
+            SetStatusButton(openBotCheck,busy?"busy":"neutral",caption,"OpenBot");
             SetStatusButton(openBotCatalog,tone,busy?"Cancel":"Check OpenRouter HTTPS","OpenBot");
-            openBotCheck.AccessibleDescription=L(busy?"Cancel":openBotEvidence);
+            openBotCheck.AccessibleDescription=L(caption);
             RenderOpenBotInventory();
-            foreach(var label in new[]{openBotState,openBotDetails})
-                SetToolState(label,tone,OpenBotVisibleEvidence());
+            SetToolState(openBotState,openBotRunning?"success":tone,openBotRunning?"OpenBot is running.":openBotVisibleEvidence());
+            SetToolState(openBotDetails,tone,OpenBotVisibleEvidence());
             if(openBotSelected)connectionTone=tone;
         }
 
@@ -2314,7 +2314,7 @@ namespace VaumisDevLauncher
             var operation=new CancellationTokenSource();
             openBotOperation=operation;
             long generation=openBotGuard.Begin();
-            openBotRoute=null;openBotCatalogVerified=false;openBotEvidence="Not checked";openBotTone="neutral";
+            openBotRoute=null;openBotEvidence="Not checked";openBotTone="neutral";
             try
             {
                 RenderWorkspaceState();
@@ -2341,7 +2341,7 @@ namespace VaumisDevLauncher
                     }
                     else
                     {
-                        openBotRoute=check.Route;openBotCatalogVerified=catalog;openBotTone="success";
+                        openBotRoute=check.Route;openBotTone="success";
                         openBotEvidence="Installed • "+selectedMode+" route"+(catalog?" • OpenRouter catalog reachable":"")+" • Model access not tested";
                     }
                 }
@@ -3423,7 +3423,14 @@ namespace VaumisDevLauncher
                     }
                 }
                 d.openBotRunning=true;
-                if(!d.OpenBotVisibleEvidence().StartsWith("OpenBot is running.",StringComparison.Ordinal))return false;
+                d.ResetOpenBot();d.ShowPage("Home");
+                foreach(string checkLanguage in new[]{"en","fa"})
+                {
+                    d.SetLanguage(checkLanguage);d.RenderWorkspaceState();
+                    if(d.openBotCheck.Text!=d.L("Check connection")||d.openBotState.Text!=d.L("OpenBot is running.")||d.openBotState.Tag.ToString()!="success-text"||
+                        d.openBotRoute!=null||!d.OpenBotVisibleEvidence().Contains("Model access not tested"))return false;
+                }
+                d.SetLanguage("en");
                 d.openBotRunning=false;
                 d.ShowPage("Connection");
                 TraceTest("OpenBot Connection rail: "+((WorkspacePage)d.pages["Connection"]).PersistentRail+"/"+((WorkspacePage)d.pages["Connection"]).ScrollRailVisible);
