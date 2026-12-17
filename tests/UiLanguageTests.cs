@@ -66,6 +66,13 @@ internal static class UiLanguageTests
             count++;
         }
         if(UiLanguage.Translate("fa","Disconnect")!="قطع اتصال"||UiLanguage.Translate("fa","Stop Desktop monitoring")=="Stop Desktop monitoring")return 27;count++;
+        const string routeChanged="Windows route changed. Check again to confirm the new route.";
+        foreach(string code in codes)
+        {
+            if(!UiLanguage.HasTranslation(code,routeChanged)||(code!="en"&&UiLanguage.Translate(code,routeChanged)==routeChanged))
+            {Console.WriteLine("Missing route-change guidance: "+code);return 29;}
+            count++;
+        }
         Console.WriteLine("PASS: "+count+" localization assertions");return 0;
     }
 }
