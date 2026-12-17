@@ -1391,7 +1391,7 @@ namespace VaumisDevLauncher
             RenderQueueCancel(desktopStopMonitoring,CheckTarget.CodexDesktop);
             RenderQueueCancel(claudeDesktopStopMonitoring,CheckTarget.ClaudeDesktop);
             SetToolState(claudeDesktopClientsState,claudeDesktopInventoryOperation!=null?"busy":claudeDesktopTone,claudeDesktopInventoryEvidence);
-            string claudeDesktopCaption=claudeDesktopInventoryOperation!=null?"Connecting…":claudeDesktopTone=="error"?"Connection failed":claudeDesktopTone=="warning"?"Connection unconfirmed":claudeDesktopTone=="success"?"Network connected":"Connect";
+            string claudeDesktopCaption=claudeDesktopInventoryOperation!=null?"Connecting…":claudeDesktopTone=="error"?"Connection failed":claudeDesktopTone=="warning"?"Not verified":claudeDesktopTone=="success"?"Network connected":"Connect";
             SetConnectionButton(claudeDesktopInventoryButton,claudeDesktopInventoryOperation!=null?"busy":claudeDesktopTone,claudeDesktopCaption,"Claude Desktop",CheckTarget.ClaudeDesktop);
             string clientsCheckCaption=connectionQueue.Contains(CheckTarget.ClaudeDesktop)?"Queued":"Check Claude Desktop";
             string priorClientsCheck;
@@ -1419,7 +1419,7 @@ namespace VaumisDevLauncher
             string codexCaption=ClientConnectionCaption(codexState,ToneFor(codexState,true,codexBusy,valid),false,valid);
             string claudeCaption=ClientConnectionCaption(claudeState,ToneFor(claudeState,false,claudeBusy,valid),installingClaude,valid);
             bool desktopNetworkBusy=desktopChecking&&desktopTone!="success";
-            string desktopCaption=desktopNetworkBusy?"Connecting…":desktopEvidence=="Cancelled"?"Cancelled":desktopTone=="error"?"Connection failed":desktopTone=="warning"?"Connection unconfirmed":desktopTone=="success"?"Network connected":"Connect";
+            string desktopCaption=desktopNetworkBusy?"Connecting…":desktopEvidence=="Cancelled"?"Cancelled":desktopTone=="error"?"Connection failed":desktopTone=="warning"?"Not verified":desktopTone=="success"?"Network connected":"Connect";
             if(active!=null&&active.IsCancellationRequested)
             {
                 if(codexBusy)codexCaption="Cancelling…";
@@ -1483,7 +1483,7 @@ namespace VaumisDevLauncher
             if(tone=="error")return "Connection failed";
             if(tone=="success")return "Network connected";
             if(state.Guard.IsFresh()&&state.Route!=null&&!state.Auth)return "Sign-in unconfirmed";
-            if(tone=="warning")return "Connection unconfirmed";
+            if(tone=="warning")return "Not verified";
             return "Connect";
         }
         private void SetStatusButton(WorkspaceButton button,string tone,string caption,string client)
@@ -2215,12 +2215,23 @@ namespace VaumisDevLauncher
             long desktopDue=desktopRecoveryPending?desktopRefreshDue:0;
             int desktopAttempts=desktopRecoveryAttempts;
             // The queue contains explicit checks only, never interactive launches.
-            // Revoke old evidence and cancel obsolete work, but retain that FIFO.
-            CheckTarget[] queuedChecks=connectionQueue.ToArray();
+            // Restart an in-flight read-only explicit check before its successors.
+            // Do not reissue repairs, app launches, or an explicit cancellation.
+            var queuedChecks=connectionQueue.ToList();
+            var replay=new HashSet<CheckTarget>(reconnectReadOnlyChecks);
+            if(explicitCheckTarget.HasValue&&explicitCheckOperation!=null&&
+                (ReferenceEquals(explicitCheckOperation,active)||ReferenceEquals(explicitCheckOperation,claudeDesktopInventoryOperation))&&
+                !explicitCheckOperation.IsCancellationRequested)
+            {
+                var interrupted=explicitCheckTarget.Value;
+                queuedChecks.Remove(interrupted);queuedChecks.Insert(0,interrupted);
+                replay.Add(interrupted);
+            }
             Invalidate("Network or power state changed. Recheck.");
-            if(queuedChecks.Length>0)
+            if(queuedChecks.Count>0)
             {
                 connectionQueue.AddRange(queuedChecks);
+                reconnectReadOnlyChecks.UnionWith(replay);
                 queueNetworkSettleUntil=codexRefreshClock.ElapsedMilliseconds+10000;
             }
             if(cli!=null&&exe!=null&&project!=null)
@@ -2355,7 +2366,8 @@ namespace VaumisDevLauncher
         }
         private void Invalidate(string reason,bool cancelOperation=true)
         {
-            connectionQueue.Clear();queueNetworkSettleUntil=0;
+            connectionQueue.Clear();reconnectReadOnlyChecks.Clear();queueNetworkSettleUntil=0;
+            explicitCheckTarget=null;explicitCheckOperation=null;
             if(reason=="Network or power state changed. Recheck.")ResetOpenBot(true);
             if(reason=="Route changed."||reason=="Proxy changed.")ClearClaudeDesktopWatch();
             if(reason=="Route changed."||reason=="Proxy changed."||reason=="Network or power state changed. Recheck."){if(claudeDesktopInventoryOperation!=null)claudeDesktopInventoryOperation.Cancel();claudeDesktopGuard.Invalidate();claudeDesktopVerifiedId=null;claudeDesktopTone="neutral";claudeDesktopInventoryEvidence="Connection not verified";StopDesktopRefresh();desktopRecoveryPending=false;desktopRecoveryAttempts=0;desktopRefreshDue=Int64.MaxValue;desktopGuard.Invalidate();desktopVerifiedRoute=null;desktopRegistration=null;desktopTone="neutral";desktopRepairSuggested=false;desktopEvidence="Desktop found; connection not verified.";desktopLaunchEvidence=null;}
@@ -2533,6 +2545,9 @@ namespace VaumisDevLauncher
         }
         private enum CheckTarget { CodexCli, CodexDesktop, ClaudeCli, ClaudeDesktop }
         private readonly List<CheckTarget> connectionQueue=new List<CheckTarget>();
+        private readonly HashSet<CheckTarget> reconnectReadOnlyChecks=new HashSet<CheckTarget>();
+        private CheckTarget? explicitCheckTarget;
+        private CancellationTokenSource explicitCheckOperation;
         private long queueNetworkSettleUntil;
         private ClientCheck runningCliCheck;
         private CheckTarget SelectedCheck {get{return CurrentCheck==codexState?CheckTarget.CodexCli:CheckTarget.ClaudeCli;}}
@@ -2774,7 +2789,7 @@ namespace VaumisDevLauncher
             if(busy)return separateCancel?"Connecting…":"Cancel";
             if(verified)return "Network connected";
             if(evidence=="Cancelled")return "Check connection";
-            if(tone=="warning")return "Connection unconfirmed";
+            if(tone=="warning")return "Not verified";
             if(tone=="error")return "Connection failed";
             return "Check connection";
         }
@@ -2963,6 +2978,7 @@ namespace VaumisDevLauncher
         private bool RemoveQueuedCheck(CheckTarget target)
         {
             if(!connectionQueue.Remove(target))return false;
+            reconnectReadOnlyChecks.Remove(target);
             RenderUpdate();
             return true;
         }
@@ -2986,8 +3002,11 @@ namespace VaumisDevLauncher
             while(connectionQueue.Count>0)
             {
                 var target=connectionQueue[0];connectionQueue.RemoveAt(0);
+                bool readOnlyReplay=reconnectReadOnlyChecks.Remove(target);
                 if(!CanRequestCheck(target)){RenderUpdate();continue;}
                 if(queuedCheckFixture!=null){queuedCheckFixture(target);RenderUpdate();return;}
+                bool replayable=target==CheckTarget.CodexDesktop||target==CheckTarget.ClaudeDesktop||readOnlyReplay||
+                    (target==CheckTarget.CodexCli?!autoRepair.Checked:!autoRepairClaude.Checked);
                 switch(target)
                 {
                     case CheckTarget.CodexDesktop:
@@ -2995,9 +3014,11 @@ namespace VaumisDevLauncher
                     case CheckTarget.ClaudeDesktop:CheckClaudeDesktopInventory();break;
                     default:
                         if(queuedCliOverride!=null)queuedCliOverride(false);
-                        else BeginScan(false,false,target==CheckTarget.CodexCli?codexState:claudeState);
+                        else BeginScan(false,false,target==CheckTarget.CodexCli?codexState:claudeState,!readOnlyReplay);
                         break;
                 }
+                explicitCheckTarget=replayable?(CheckTarget?)target:null;
+                explicitCheckOperation=replayable?(target==CheckTarget.ClaudeDesktop?claudeDesktopInventoryOperation:active):null;
                 return;
             }
         }
@@ -3027,7 +3048,7 @@ namespace VaumisDevLauncher
             WriteActivity("Initial transport unavailable; same-route recovery scheduled. No client opened.");
             return true;
         }
-        private async void BeginScan(bool offerMissingInstall=false,bool openAfterCheck=false,ClientCheck owner=null)
+        private async void BeginScan(bool offerMissingInstall=false,bool openAfterCheck=false,ClientCheck owner=null,bool allowConfiguredRepair=true)
         {
             if(owner==null)owner=CurrentCheck;
             if(active!=null||updating||launchPending||claudeDesktopInventoryOperation!=null||owner.DisconnectPending)return;
@@ -3038,7 +3059,7 @@ namespace VaumisDevLauncher
             BeginActivity(selectedTool,true,"Starting a new readiness check.");
             if(selectedTool=="claude")WriteActivity("Using the official Claude account route. Inherited alternate API address and credentials are not passed to the client.");
             string selectedMode = mode.Text, manual = proxy.Text, project = folder.Text;
-            bool allowRepair=selectedTool=="codex"?autoRepair.Checked:autoRepairClaude.Checked,repairAttempted=false,offerInstall=false,openReady=false;
+            bool allowRepair=allowConfiguredRepair&&(selectedTool=="codex"?autoRepair.Checked:autoRepairClaude.Checked),repairAttempted=false,offerInstall=false,openReady=false;
             var own = new CancellationTokenSource();
             active = own; scan.Enabled = daily.Enabled = readinessButton.Enabled = false; cancel.Enabled = true; RenderUpdate();
             long generation = owner.Guard.Begin();
@@ -3077,6 +3098,8 @@ namespace VaumisDevLauncher
                 WriteActivity("["+selectedTool+"] Installed CLI path selected (publisher not verified).");
                 RouteProfile profile = await Task.Run(delegate { return RouteProfile.Select(selectedMode, manual, endpoints); }, own.Token);
                 own.Token.ThrowIfCancellationRequested();
+                if(openBotManual.Checked&&profile.IsDirect)
+                    WriteActivity("OpenBot-only proxy is not used by this CLI. Select a CLI route in Connection settings if needed.");
                 Stage(2, "2 / 6   Verify client startup",owner);
                 // Probe outside the project. Never send a model prompt or log raw client output.
                 ProcessStartInfo psi = CliPathGuard.Create(exe, "--version", false, Environment.SystemDirectory,searchPath);
@@ -3783,11 +3806,23 @@ namespace VaumisDevLauncher
                 d.openBotHeartbeatFailures=5;d.nextOpenBotHeartbeat=d.openBotPresenceClock.ElapsedMilliseconds+120000;
                 d.connectionQueue.Add(CheckTarget.ClaudeCli);
                 d.connectionQueue.Add(CheckTarget.CodexDesktop);
+                using(var pending=new CancellationTokenSource())
+                {
+                    d.active=pending;d.explicitCheckTarget=CheckTarget.CodexCli;d.explicitCheckOperation=pending;
+                    d.RecheckAfterNetworkChange();
+                    if(!pending.IsCancellationRequested||!d.reconnectReadOnlyChecks.Contains(CheckTarget.CodexCli))return false;
+                    d.active=null;
+                }
+                // A second notification during the settle window must not
+                // duplicate the interrupted check or lose read-only replay.
                 d.RecheckAfterNetworkChange();
-                if(d.connectionQueue.Count!=2||d.connectionQueue[0]!=CheckTarget.ClaudeCli||
-                    d.connectionQueue[1]!=CheckTarget.CodexDesktop||d.queueNetworkSettleUntil<=d.codexRefreshClock.ElapsedMilliseconds)return false;
+                if(d.connectionQueue.Count!=3||d.connectionQueue[0]!=CheckTarget.CodexCli||
+                    d.connectionQueue[1]!=CheckTarget.ClaudeCli||d.connectionQueue[2]!=CheckTarget.CodexDesktop||
+                    !d.reconnectReadOnlyChecks.Contains(CheckTarget.CodexCli)||d.queueNetworkSettleUntil<=d.codexRefreshClock.ElapsedMilliseconds)return false;
                 d.DrainConnectionQueue();
-                if(d.connectionQueue.Count!=2)return false;
+                if(d.connectionQueue.Count!=3)return false;
+                if(!d.RemoveQueuedCheck(CheckTarget.CodexCli)||d.reconnectReadOnlyChecks.Contains(CheckTarget.CodexCli))return false;
+                TraceTest("Explicit interrupted CLI check requeues first without repair; opt-out removes it");
                 if(d.claudeRefreshDue>d.claudeRefreshClock.ElapsedMilliseconds+10000||
                     d.claudeDesktopRefreshDue>d.claudeDesktopRefreshClock.ElapsedMilliseconds+10000||
                     d.nextOpenBotHeartbeat>d.openBotPresenceClock.ElapsedMilliseconds+10000||
@@ -4124,7 +4159,7 @@ namespace VaumisDevLauncher
                 if(OpenBotCheckCaption(false,true,true,"success","")!="Network connected"||
                     OpenBotCheckCaption(true,true,false,"busy","")!="Connecting…"||
                     OpenBotCheckCaption(true,false,false,"busy","")!="Cancel"||
-                    OpenBotCheckCaption(false,true,false,"warning","")!="Connection unconfirmed"||
+                    OpenBotCheckCaption(false,true,false,"warning","")!="Not verified"||
                     OpenBotCheckCaption(false,true,false,"error","")!="Connection failed"||
                     OpenBotCheckCaption(false,true,false,"neutral","Cancelled")!="Check connection"||
                     OpenBotCheckCaption(false,true,false,"neutral","")!="Check connection"||
@@ -4979,6 +5014,8 @@ namespace VaumisDevLauncher
                 RouteProfile profile=await Task.Run(delegate{return RouteProfile.Select("System",null,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 WriteActivity("Windows configured route: "+profile.Description+" | TLS verification enabled");
+                if(openBotManual.Checked&&profile.IsDirect)
+                    WriteActivity("OpenBot-only proxy is not used by Codex Desktop. The Desktop check is using the route configured in Windows.");
                 bool listener=await Task.Run(delegate{return profile.CheckLocalListener(1500,own.Token);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
                 if(!listener)
