@@ -92,6 +92,11 @@ internal static class RouteProfileTests
         Check(!profile.CanRevalidateResolvedRoute("Manual",restarted),"fixed manual route is retained");
         Check(!direct.CanRevalidateResolvedRoute("Direct",restarted),"explicit Direct mode stays direct");
         Check(profile.CanRevalidateResolvedRoute("Manual",profile),"unchanged manual route is allowed");
+        Check(restarted.CanResumeInterruptedCheck("System"),"early replay may probe an OS-selected local proxy");
+        Check(!direct.CanResumeInterruptedCheck("System"),"early replay cannot turn System into direct traffic");
+        Check(!remote.CanResumeInterruptedCheck("System"),"early replay cannot send to an unexpected remote proxy");
+        Check(profile.CanResumeInterruptedCheck("Manual")&&!direct.CanResumeInterruptedCheck("Manual"),"only the user-pinned Manual proxy");
+        Check(direct.CanResumeInterruptedCheck("Direct")&&!profile.CanResumeInterruptedCheck("Direct"),"only explicitly selected Direct mode");
         string stamp=RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8080");
         Check(stamp==RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8080")&&!stamp.Contains("8080"),"stable stamp exposes no proxy address");
         Check(stamp!=RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8081"),"system proxy port edit is observable");

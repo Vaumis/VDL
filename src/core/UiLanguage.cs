@@ -598,6 +598,7 @@ namespace VaumisDevLauncher
             {"Check expired. Verify again.",new[]{"اعتبار بررسی پایان یافت؛ دوباره بررسی کنید.","Prüfung abgelaufen. Erneut prüfen."}},
             {"Connection not verified",new[]{"اتصال تأیید نشده","Verbindung nicht bestätigt"}},
             {"Not verified",new[]{"تأیید نشده","Nicht bestätigt"}},
+            {"Windows route changed. Check again to confirm the new route.",new[]{"مسیر شبکه ویندوز تغییر کرد. برای تأیید مسیر جدید، دوباره بررسی اتصال را بزنید.","Windows-Netzwerkroute geändert. Prüfen Sie die Verbindung erneut."}},
             {"Checks completed",new[]{"بررسی‌ها انجام شد","Prüfungen abgeschlossen"}},
             {"Network or power state changed. Recheck.",new[]{"وضعیت شبکه یا برق تغییر کرد؛ دوباره بررسی کنید.","Netzwerk- oder Energiezustand geändert. Erneut prüfen."}},
             {"Checking configured route...",new[]{"در حال بررسی مسیر انتخاب‌شده…","Gewählte Route wird geprüft…"}},

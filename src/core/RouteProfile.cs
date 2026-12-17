@@ -108,6 +108,17 @@ namespace VaumisDevLauncher
                 (proxy==null||proxy.IsLoopback);
         }
 
+        internal const string InterruptedRouteNeedsConfirmation="Windows route changed. Check again to confirm the new route.";
+        // If a first check was interrupted before a route was pinned, the
+        // restarted UI operation has no authority to discover a different
+        // remote proxy or turn a disappearing proxy into direct traffic.
+        internal bool CanResumeInterruptedCheck(string mode)
+        {
+            if(mode=="System")return proxy!=null&&proxy.IsLoopback;
+            if(mode=="Manual")return proxy!=null;
+            return mode=="Direct"&&proxy==null;
+        }
+
         // A non-exported fingerprint of explicit local Windows proxy settings.
         // Never resolve PAC, open a socket, or expose the configured proxy here.
         internal static string ProxySettingsStamp(object enabled,object server)

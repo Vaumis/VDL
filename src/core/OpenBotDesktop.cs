@@ -154,7 +154,7 @@ namespace VaumisDevLauncher
             return result;
         }
 
-        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false,IProgress<OpenBotCheckStep> progress=null)
+        internal static OpenBotDesktop Check(string mode, string manual, bool catalog, RouteProfile expected, CancellationToken token, string pathOverride=null,bool readOnlyWhileRunning=false,bool verifyService=false,IProgress<OpenBotCheckStep> progress=null,bool resumedConnectionCheck=false)
         {
             token.ThrowIfCancellationRequested();
             if(progress!=null)progress.Report(OpenBotCheckStep.FindInstallation);
@@ -180,6 +180,8 @@ namespace VaumisDevLauncher
                     if(mode!="System")throw;
                     return new OpenBotDesktop("OpenBot system route is unavailable or mixed.");
                 }
+                if(resumedConnectionCheck&&!route.CanResumeInterruptedCheck(mode))
+                    return new OpenBotDesktop(RouteProfile.InterruptedRouteNeedsConfirmation);
                 if (expected != null && !expected.SameRoute(route)) return new OpenBotDesktop(Changed);
                 if(progress!=null)progress.Report(OpenBotCheckStep.CheckProxy);
                 if (!route.CheckLocalListener(1500, token)) return new OpenBotDesktop("Selected local proxy is unavailable.",verifyService&&!catalog?route:null);

@@ -785,7 +785,7 @@ namespace VaumisDevLauncher
         }
         private void SetClaudeDesktopStep(int step,string caption)
         {claudeDesktopProgressStep=step;claudeDesktopInventoryEvidence=caption;RenderUpdate();}
-        private async void CheckClaudeDesktopInventory()
+        private async void CheckClaudeDesktopInventory(bool readOnlyReplay=false)
         {
             if(closing||offlineMode||claudeDesktopInventoryOperation!=null||claudeDesktopActivationPending!=null)return;
             var own=new CancellationTokenSource();claudeDesktopInventoryOperation=own;
@@ -835,6 +835,8 @@ namespace VaumisDevLauncher
                 SetClaudeDesktopStep(4,"Checking Windows network access");
                 var route=await Task.Run(delegate{return RouteProfile.Select("System",null,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
+                if(readOnlyReplay&&!route.CanResumeInterruptedCheck("System"))
+                {claudeDesktopTone="warning";claudeDesktopInventoryEvidence=RouteProfile.InterruptedRouteNeedsConfirmation;Write("[claude-desktop] "+claudeDesktopInventoryEvidence);return;}
                 if(!await Task.Run(delegate{return route.CheckLocalListener(1500,own.Token);},own.Token))
                 {
                     own.Token.ThrowIfCancellationRequested();
@@ -2615,7 +2617,7 @@ namespace VaumisDevLauncher
             if(ValidRouteInput(OpenBotSelectedMode(),openBotProxy.Text))
             {
                 Write("[openbot] Repeating connection check interrupted by a network change. No app will open.");
-                CheckOpenBot(false);
+                CheckOpenBot(false,false,true);
             }
             return true;
         }
@@ -2797,7 +2799,7 @@ namespace VaumisDevLauncher
         private static bool OpenBotNetworkReceiptFresh(long at,long now)
         {return at>=0&&now>=at&&now-at<OpenBotNetworkReceiptMilliseconds;}
 
-        private async void CheckOpenBot(bool launchApp,bool catalog=false)
+        private async void CheckOpenBot(bool launchApp,bool catalog=false,bool resumedConnectionCheck=false)
         {
             catalog=catalog&&!launchApp;
             if(openBotOperation!=null)
@@ -2836,7 +2838,7 @@ namespace VaumisDevLauncher
                     if(!closing&&!IsDisposed&&ReferenceEquals(openBotOperation,operation)&&!token.IsCancellationRequested)
                         ShowOpenBotCheckStep(catalog,stage);
                 });
-                var probe=Task.Run(()=>OpenBotDesktop.Check(selectedMode,manual,catalog,expected,token,selectedPath,!launchApp,!launchApp&&!catalog,reporter));
+                var probe=Task.Run(()=>OpenBotDesktop.Check(selectedMode,manual,catalog,expected,token,selectedPath,!launchApp,!launchApp&&!catalog,reporter,resumedConnectionCheck));
                 using(var check=await AwaitOpenBotCheck(probe,token,45000))
                 {
                     token.ThrowIfCancellationRequested();
@@ -2861,7 +2863,7 @@ namespace VaumisDevLauncher
                         }
                         if(check.Failure==OpenBotDesktop.Existing&&expected!=null&&OpenBotNetworkReceiptFresh(priorNetworkReceipt,openBotPresenceClock.ElapsedMilliseconds))
                         {openBotRoute=expected;openBotNetworkVerifiedAt=priorNetworkReceipt;}
-                        SetOpenBotOutcome(false,check.Failure==OpenBotDesktop.Existing?"warning":"error",check.Failure??"OpenBot • Connection failed");
+                        SetOpenBotOutcome(false,check.Failure==OpenBotDesktop.Existing||check.Failure==RouteProfile.InterruptedRouteNeedsConfirmation?"warning":"error",check.Failure??"OpenBot • Connection failed");
                     }
                     else if(launchApp)
                     {
@@ -3010,11 +3012,11 @@ namespace VaumisDevLauncher
                 switch(target)
                 {
                     case CheckTarget.CodexDesktop:
-                        if(queuedDesktopOverride!=null)queuedDesktopOverride();else CheckDesktop();break;
-                    case CheckTarget.ClaudeDesktop:CheckClaudeDesktopInventory();break;
+                        if(queuedDesktopOverride!=null)queuedDesktopOverride();else CheckDesktop(readOnlyReplay);break;
+                    case CheckTarget.ClaudeDesktop:CheckClaudeDesktopInventory(readOnlyReplay);break;
                     default:
                         if(queuedCliOverride!=null)queuedCliOverride(false);
-                        else BeginScan(false,false,target==CheckTarget.CodexCli?codexState:claudeState,!readOnlyReplay);
+                        else BeginScan(false,false,target==CheckTarget.CodexCli?codexState:claudeState,readOnlyReplay);
                         break;
                 }
                 explicitCheckTarget=replayable?(CheckTarget?)target:null;
@@ -3048,7 +3050,7 @@ namespace VaumisDevLauncher
             WriteActivity("Initial transport unavailable; same-route recovery scheduled. No client opened.");
             return true;
         }
-        private async void BeginScan(bool offerMissingInstall=false,bool openAfterCheck=false,ClientCheck owner=null,bool allowConfiguredRepair=true)
+        private async void BeginScan(bool offerMissingInstall=false,bool openAfterCheck=false,ClientCheck owner=null,bool readOnlyReplay=false)
         {
             if(owner==null)owner=CurrentCheck;
             if(active!=null||updating||launchPending||claudeDesktopInventoryOperation!=null||owner.DisconnectPending)return;
@@ -3059,7 +3061,7 @@ namespace VaumisDevLauncher
             BeginActivity(selectedTool,true,"Starting a new readiness check.");
             if(selectedTool=="claude")WriteActivity("Using the official Claude account route. Inherited alternate API address and credentials are not passed to the client.");
             string selectedMode = mode.Text, manual = proxy.Text, project = folder.Text;
-            bool allowRepair=allowConfiguredRepair&&(selectedTool=="codex"?autoRepair.Checked:autoRepairClaude.Checked),repairAttempted=false,offerInstall=false,openReady=false;
+            bool allowRepair=!readOnlyReplay&&(selectedTool=="codex"?autoRepair.Checked:autoRepairClaude.Checked),repairAttempted=false,offerInstall=false,openReady=false;
             var own = new CancellationTokenSource();
             active = own; scan.Enabled = daily.Enabled = readinessButton.Enabled = false; cancel.Enabled = true; RenderUpdate();
             long generation = owner.Guard.Begin();
@@ -3098,6 +3100,12 @@ namespace VaumisDevLauncher
                 WriteActivity("["+selectedTool+"] Installed CLI path selected (publisher not verified).");
                 RouteProfile profile = await Task.Run(delegate { return RouteProfile.Select(selectedMode, manual, endpoints); }, own.Token);
                 own.Token.ThrowIfCancellationRequested();
+                if(readOnlyReplay&&!profile.CanResumeInterruptedCheck(selectedMode))
+                {
+                    SetCheckStatus(owner,RouteProfile.InterruptedRouteNeedsConfirmation);
+                    Stage(0,"Connection not verified",owner);
+                    WriteActivity("["+selectedTool+"] "+RouteProfile.InterruptedRouteNeedsConfirmation);return;
+                }
                 if(openBotManual.Checked&&profile.IsDirect)
                     WriteActivity("OpenBot-only proxy is not used by this CLI. Select a CLI route in Connection settings if needed.");
                 Stage(2, "2 / 6   Verify client startup",owner);
@@ -4979,7 +4987,7 @@ namespace VaumisDevLauncher
             try{Process.Start(new ProcessStartInfo("ms-settings:appsfeatures"){UseShellExecute=true});Write("[desktop] Windows installed apps opened. Select Codex > Advanced options > Repair, if offered. Do not select Reset. Recheck afterward; no repair success assumed.");}
             catch(Exception){Write("[desktop] Could not open Windows settings. Use Installed apps > Codex > Advanced options > Repair, if available.");}
         }
-        private async void CheckDesktop()
+        private async void CheckDesktop(bool readOnlyReplay=false)
         {
             if(!DesktopCanCheck())return;
             StopDesktopRefresh();desktopRecoveryPending=false;desktopRecoveryAttempts=0;desktopRefreshDue=Int64.MaxValue;desktopVerifiedRoute=null;desktopTone="neutral";long desktopGeneration=desktopGuard.Begin();
@@ -5013,6 +5021,8 @@ namespace VaumisDevLauncher
                 var endpoints=new[]{new Uri("https://chatgpt.com/"),new Uri("https://auth.openai.com/")};
                 RouteProfile profile=await Task.Run(delegate{return RouteProfile.Select("System",null,endpoints);},own.Token);
                 own.Token.ThrowIfCancellationRequested();
+                if(readOnlyReplay&&!profile.CanResumeInterruptedCheck("System"))
+                {desktopTone="warning";desktopEvidence=RouteProfile.InterruptedRouteNeedsConfirmation;WriteActivity("[desktop] "+desktopEvidence);return;}
                 WriteActivity("Windows configured route: "+profile.Description+" | TLS verification enabled");
                 if(openBotManual.Checked&&profile.IsDirect)
                     WriteActivity("OpenBot-only proxy is not used by Codex Desktop. The Desktop check is using the route configured in Windows.");
