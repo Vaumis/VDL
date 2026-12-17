@@ -8,8 +8,8 @@ namespace VaumisDevLauncher
     internal sealed class RouteSessionGuard
     {
         internal const int MaxAutomaticRecoveryAttempts=5;
-        internal const int PersistentObservationIntervalMilliseconds=600000;
-        // After the bounded quick recovery window, do one low-frequency probe.
+        internal const int PersistentObservationIntervalMilliseconds=120000;
+        // After the bounded quick recovery window, continue low-frequency probes.
         // Only a genuinely positive full check can restore a launch lease.
         internal static bool IsSparseRecovery(int attempts)
         {return attempts>=MaxAutomaticRecoveryAttempts;}
@@ -27,7 +27,17 @@ namespace VaumisDevLauncher
             if(attempt<=1)return 30000;
             if(attempt==2)return 60000;
             if(attempt==3)return 120000;
-            return 300000;
+            if(attempt==4)return 90000;
+            return PersistentObservationIntervalMilliseconds;
+        }
+
+        // A Windows topology event can make a pending long wait obsolete. Recheck
+        // shortly, without letting a burst of events schedule an immediate tight loop.
+        internal static long AfterNetworkChangeDue(long now, long existingDue, bool recovering)
+        {
+            long settle=now+10000;
+            return recovering&&existingDue>0&&existingDue!=Int64.MaxValue?
+                Math.Max(now+2000,Math.Min(existingDue,settle)):settle;
         }
 
         private readonly object gate = new object();

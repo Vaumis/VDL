@@ -18,6 +18,16 @@ internal static class RouteProfileTests
         public bool IsBypassed(Uri u){return For(u)==null;}
         public Uri GetProxy(Uri u){return For(u)??u;}
     }
+    private sealed class OneDecisionProxy:IWebProxy
+    {
+        private readonly Uri result;
+        private readonly bool explicitBypass;
+        internal int Resolves,BypassQueries;
+        internal OneDecisionProxy(Uri result,bool explicitBypass){this.result=result;this.explicitBypass=explicitBypass;}
+        public ICredentials Credentials{get;set;}
+        public Uri GetProxy(Uri endpoint){Resolves++;return result;}
+        public bool IsBypassed(Uri endpoint){BypassQueries++;return explicitBypass;}
+    }
     private static void RejectSystem(IWebProxy proxy,Uri[] endpoints)
     {
         bool fail=false;try{RouteProfile.SelectSystem(proxy,endpoints);}catch(InvalidOperationException){fail=true;}
@@ -51,6 +61,16 @@ internal static class RouteProfileTests
         var direct = new RouteProfile(null);
         Check(RouteProfile.SelectSystem(new FixtureProxy(null,null),endpoints).IsDirect,"OS policy direct for all endpoints");
         Check(RouteProfile.SelectSystem(new FixtureProxy(uri,uri),endpoints).SameRoute(profile),"OS policy same proxy for all endpoints");
+        var changingPolicy=new OneDecisionProxy(uri,true);
+        Check(RouteProfile.SelectSystem(changingPolicy,endpoints).SameRoute(profile)&&changingPolicy.Resolves==2&&changingPolicy.BypassQueries==0,
+            "a stale bypass query cannot override Windows proxy decisions");
+        var explicitBypass=new OneDecisionProxy(null,true);
+        Check(RouteProfile.SelectSystem(explicitBypass,endpoints).IsDirect&&explicitBypass.BypassQueries==2,
+            "confirmed null bypass supported");
+        RejectSystem(new OneDecisionProxy(null,false),endpoints);
+        RejectSystem(new OneDecisionProxy(new Uri("socks5://127.0.0.1:1080"),false),endpoints);
+        RejectSystem(new OneDecisionProxy(new Uri("http://user:dummy@127.0.0.1:8080"),false),endpoints);
+        RejectSystem(new OneDecisionProxy(new Uri("/bad",UriKind.Relative),false),endpoints);
         RejectSystem(new FixtureProxy(null,uri),endpoints);
         RejectSystem(new FixtureProxy(uri,null),endpoints);
         RejectSystem(new FixtureProxy(uri,new Uri("http://127.0.0.1:8081")),endpoints);
@@ -62,6 +82,21 @@ internal static class RouteProfileTests
         Check(profile.WinGetProxyArguments=="--proxy \""+uri.AbsoluteUri+"\"", "WinGet receives the exact configured proxy");
         Check(direct.WinGetProxyArguments=="--no-proxy", "WinGet direct route is explicit and cannot inherit another proxy");
         Check(!profile.SameRoute(new RouteProfile(RouteProfile.ParseProxy("http://127.0.0.1:8081"))), "changed proxy port");
+        var restarted=new RouteProfile(RouteProfile.ParseProxy("http://127.0.0.1:8081"));
+        var remote=new RouteProfile(RouteProfile.ParseProxy("http://proxy.example.invalid:8080"));
+        Check(profile.CanRevalidateResolvedRoute("System",restarted),"observe a new Windows-selected loopback port");
+        Check(direct.CanRevalidateResolvedRoute("System",restarted),"observe Windows return to its loopback VPN");
+        Check(!profile.CanRevalidateResolvedRoute("System",direct),"never fall back from proxy to direct");
+        Check(!profile.CanRevalidateResolvedRoute("System",remote),"unexpected remote proxy is refused");
+        Check(!remote.CanRevalidateResolvedRoute("System",restarted),"do not abandon a previously selected remote proxy");
+        Check(!profile.CanRevalidateResolvedRoute("Manual",restarted),"fixed manual route is retained");
+        Check(!direct.CanRevalidateResolvedRoute("Direct",restarted),"explicit Direct mode stays direct");
+        Check(profile.CanRevalidateResolvedRoute("Manual",profile),"unchanged manual route is allowed");
+        string stamp=RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8080");
+        Check(stamp==RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8080")&&!stamp.Contains("8080"),"stable stamp exposes no proxy address");
+        Check(stamp!=RouteProfile.ProxySettingsStamp(1,"127.0.0.1:8081"),"system proxy port edit is observable");
+        Check(stamp!=RouteProfile.ProxySettingsStamp(0,"127.0.0.1:8080"),"system proxy toggle is observable");
+        Check(RouteProfile.ProxySettingsStamp(1,new string('x',4097))==null,"oversized settings ignored");
         Check(direct.CheckLocalListener(100, CancellationToken.None), "direct route skips local check");
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();

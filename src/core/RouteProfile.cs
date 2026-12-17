@@ -43,12 +43,29 @@ namespace VaumisDevLauncher
                 if(destination==null||!destination.IsAbsoluteUri)
                     throw new ArgumentException("Invalid route destination.");
                 Uri actual=null;
-                if(!system.IsBypassed(destination))
+                // Resolve once: PAC/Windows policy can change between a bypass
+                // query and a separate proxy query. A destination returned by
+                // GetProxy is the resolver's documented direct decision.
+                Uri resolved=system.GetProxy(destination);
+                if(resolved==null)
                 {
-                    Uri resolved=system.GetProxy(destination);
-                    if(resolved==null||!resolved.IsAbsoluteUri||resolved.Equals(destination))
+                    // Older or third-party implementations may return null for
+                    // bypass. Require explicit confirmation rather than guessing.
+                    if(!system.IsBypassed(destination))
                         throw new InvalidOperationException("System route could not be determined.");
-                    actual=ParseProxy(resolved.AbsoluteUri);
+                }
+                else if(!resolved.IsAbsoluteUri)
+                    throw new InvalidOperationException("System route could not be determined.");
+                else if(!resolved.Equals(destination))
+                {
+                    try{actual=ParseProxy(resolved.AbsoluteUri);}
+                    catch(ArgumentException)
+                    {
+                        // Do not leak PAC credentials, proxy addresses or URI
+                        // fragments. Readiness callers treat this as unavailable,
+                        // not as permission to use a direct connection.
+                        throw new InvalidOperationException("Windows selected a proxy that this client cannot represent safely. Check the configured route.");
+                    }
                 }
                 if(initialized&&(selected==null?actual!=null:!selected.Equals(actual)))
                     throw new InvalidOperationException("System uses different routes for the required endpoints. One CLI environment cannot preserve them.");
@@ -78,6 +95,30 @@ namespace VaumisDevLauncher
         internal bool SameRoute(RouteProfile other)
         {
             return other != null && (proxy == null ? other.proxy == null : proxy.Equals(other.proxy));
+        }
+
+        // Only a new full readiness probe may follow a loopback proxy which
+        // Windows already selected in System mode. This covers VPN proxy port
+        // rotation without choosing a proxy, scanning ports or falling back to
+        // direct when the configured proxy disappears.
+        internal bool CanRevalidateResolvedRoute(string mode,RouteProfile resolved)
+        {
+            if(SameRoute(resolved))return true;
+            return mode=="System"&&resolved!=null&&resolved.proxy!=null&&resolved.proxy.IsLoopback&&
+                (proxy==null||proxy.IsLoopback);
+        }
+
+        // A non-exported fingerprint of explicit local Windows proxy settings.
+        // Never resolve PAC, open a socket, or expose the configured proxy here.
+        internal static string ProxySettingsStamp(object enabled,object server)
+        {
+            string value=server as string??"";
+            if(value.Length>4096)return null;
+            using(var sha=System.Security.Cryptography.SHA256.Create())
+            {
+                string material=(enabled is int?((int)enabled).ToString(System.Globalization.CultureInfo.InvariantCulture):"-")+"\n"+value;
+                return Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(material)));
+            }
         }
 
         // Check only the explicitly selected local proxy, never scan ports or alternate routes.

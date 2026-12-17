@@ -102,10 +102,11 @@ internal static class OpenBotDesktopTests
                 "public reachability is not provider auth");
         Check(!OpenBotDesktop.ServiceReady(null),"no receipt, no green");
         Check(!OpenBotDesktop.ServiceReady(new HttpsProbe(200,200,28,"")),"transport timeout never green");
-        Check(OpenBotDesktop.RefreshServiceNetwork("Manual","http://127.0.0.1:38766/",route,CancellationToken.None)==null,
+        RouteProfile observed;
+        Check(OpenBotDesktop.RefreshServiceNetwork("Manual","http://127.0.0.1:38766/",route,true,CancellationToken.None,out observed)==null&&observed==null,
             "background heartbeat cannot change the previous proxy or send a request");
         bool cancelledRefresh=false;
-        try{OpenBotDesktop.RefreshServiceNetwork("Manual",url,route,new CancellationToken(true));}
+        try{OpenBotDesktop.RefreshServiceNetwork("Manual",url,route,true,new CancellationToken(true),out observed);}
         catch(OperationCanceledException){cancelledRefresh=true;}
         Check(cancelledRefresh,"cancelled heartbeat performs no route discovery");
         bool cancelled = false;

@@ -135,20 +135,22 @@ namespace VaumisDevLauncher
         {return result!=null&&result.ExitCode==0&&result.Status>=200&&result.Status<400;}
 
         // Background checks prove only reachability, not a running process or model access.
-        // Use the same route, never launch, sign in, or silently select another proxy.
-        internal static HttpsProbe RefreshServiceNetwork(string mode,string manual,RouteProfile expected,CancellationToken token)
+        // Revalidate the Windows-selected route without starting or changing the running app.
+        internal static HttpsProbe RefreshServiceNetwork(string mode,string manual,RouteProfile expected,bool recovering,CancellationToken token,out RouteProfile checkedRoute)
         {
+            checkedRoute=null;
             token.ThrowIfCancellationRequested();
             var endpoints=new[]{new Uri("https://openbot.run/"),new Uri(Catalog)};
             RouteProfile route;
             try{route=RouteProfile.Select(mode,manual,endpoints);}
             catch(InvalidOperationException){return null;}
-            if(expected==null||!expected.SameRoute(route))return null;
+            if(expected==null||(!expected.SameRoute(route)&&(!recovering||!expected.CanRevalidateResolvedRoute(mode,route))))return null;
             if(!route.CheckLocalListener(1500,token))return new HttpsProbe(0,0,7,"Selected local proxy is unavailable.");
             var result=route.Probe(endpoints[0],token);
             token.ThrowIfCancellationRequested();
-            try{if(!expected.SameRoute(RouteProfile.Select(mode,manual,endpoints)))return null;}
+            try{if(!route.SameRoute(RouteProfile.Select(mode,manual,endpoints)))return null;}
             catch(InvalidOperationException){return null;}
+            checkedRoute=route;
             return result;
         }
 

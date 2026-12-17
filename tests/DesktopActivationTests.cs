@@ -87,6 +87,14 @@ internal static class DesktopActivationTests
         string native=DesktopActivation.BundledDoctorSummary(doctor);
         Check(native.Contains("HTTP=ok; WebSocket=ok")&&native.Contains("not the running GUI session"),"bundled engine success never implies GUI connection");
         doctor.ExitCode=93;Check(DesktopActivation.BundledDoctorSummary(doctor).Contains("skipped"),"unverified runtime not executed");
+        foreach(var info in new[]{DesktopActivation.BundledDoctor(),DesktopActivation.ClaudeDesktopIntegrity()})
+            Check(info.EnvironmentVariables["PSModulePath"]==System.IO.Path.Combine(System.IO.Path.GetDirectoryName(info.FileName),"Modules"),
+                "Desktop integrity commands use the protected Windows PowerShell module directory");
+        var missingModule=new ProbeResult{ExitCode=1,OutputComplete=true,StandardOutput="",Output="CouldNotAutoloadMatchingModule private-secret"};
+        string missing=DesktopActivation.BundledDoctorSummary(missingModule);
+        Check(missing.Contains("could not load a required module")&&!missing.Contains("private-secret"),"module failure distinguished from outage without exporting raw output");
+        missingModule.Output="";
+        Check(DesktopActivation.BundledDoctorSummary(missingModule).Contains("returned no report; exit=1"),"empty report is separate from network or oversize");
         string nativeScript=System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(DesktopActivation.BundledDoctor().Arguments.Split(' ')[4]));
         Check(nativeScript.Contains("Get-AuthenticodeSignature")&&nativeScript.Contains("WindowsApps")&&nativeScript.Contains("doctor --network-only --json")&&!nativeScript.Contains("CODEX_CLI_PATH"),"protected and signed bundled engine only");
         Check(nativeScript.Contains("VerifyContentIntegrityAsync")&&nativeScript.Contains("SignatureKind -ne 'Store'")&&nativeScript.Contains("IsDevelopmentMode")&&nativeScript.Contains("FindPackageForUser"),"unsigned member requires exact verified Store package");

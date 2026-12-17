@@ -170,6 +170,12 @@ namespace VaumisDevLauncher
                     default:return "Bundled Desktop diagnostic skipped: verification reason unavailable.";
                 }
             }
+            if(result.OutputComplete&&String.IsNullOrWhiteSpace(result.StandardOutput??result.Output))
+            {
+                if((result.Output??"").IndexOf("CouldNotAutoloadMatchingModule",StringComparison.OrdinalIgnoreCase)>=0)
+                    return "Bundled Desktop diagnostic failed: Windows PowerShell could not load a required module.";
+                return "Bundled Desktop diagnostic returned no report; exit="+result.ExitCode+". Desktop session not verified.";
+            }
             bool confirmed;
             string summary=ProviderDiagnostics.CodexJsonSummary(result,out confirmed);
             return "Bundled Desktop engine, explicit configured Windows route: "+summary+". Separate probe, not the running GUI session."+(confirmed?"":" "+ProviderDiagnostics.CodexFailureEvidence(result));
@@ -177,7 +183,11 @@ namespace VaumisDevLauncher
         private static ProcessStartInfo EncodedPowerShell(string script)
         {
             string powershell=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
-            return new ProcessStartInfo(powershell,"-NoLogo -NoProfile -NonInteractive -EncodedCommand "+Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script))){UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory};
+            var info=new ProcessStartInfo(powershell,"-NoLogo -NoProfile -NonInteractive -EncodedCommand "+Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script))){UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory};
+            // Windows PowerShell must load its own built-in Appx/Security modules.
+            // A PowerShell 7 or IDE parent may have an incompatible PSModulePath.
+            info.EnvironmentVariables["PSModulePath"]=Path.Combine(Path.GetDirectoryName(powershell),"Modules");
+            return info;
         }
         internal static string RuntimeAuditSummary(ProbeResult result)
         {
